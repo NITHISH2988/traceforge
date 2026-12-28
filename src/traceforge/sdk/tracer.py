@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -10,7 +11,7 @@ from contextvars import ContextVar
 from typing import Any, ParamSpec, TypeVar
 
 from traceforge.sdk import semconv
-from traceforge.sdk.exporter import Exporter, HttpExporter, InMemoryExporter
+from traceforge.sdk.exporter import BatchingExporter, Exporter, InMemoryExporter
 from traceforge.sdk.ids import new_span_id, new_trace_id
 from traceforge.sdk.models import SpanEvent, SpanKind, SpanRecord, SpanStatus, TraceRecord
 from traceforge.sdk.redact import Redactor, default_redactor
@@ -179,11 +180,14 @@ class Tracer:
         if exporter is not None:
             self.exporter = exporter
         elif collector_url:
-            self.exporter = HttpExporter(collector_url)
+            self.exporter = BatchingExporter(collector_url)
         else:
             self.exporter = InMemoryExporter()
 
     def shutdown(self) -> None:
+        flush = getattr(self.exporter, "flush", None)
+        if callable(flush):
+            flush()
         self.exporter.shutdown()
 
     @contextmanager
@@ -214,7 +218,8 @@ class Tracer:
             raise
         finally:
             trace.ended_at = time.time()
-            self.exporter.export(trace.to_record())
+            with contextlib.suppress(Exception):
+                self.exporter.export(trace.to_record())
             _current_trace.reset(token_trace)
             _current_tracer.reset(token_tracer)
 

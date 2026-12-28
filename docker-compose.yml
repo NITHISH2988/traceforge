@@ -15,6 +15,14 @@ services:
       timeout: 5s
       retries: 10
 
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
   chaos:
     build: .
     command: ["traceforge", "chaos", "--host", "0.0.0.0", "--port", "8090", "--profile", "mixed", "--seed", "42"]
@@ -23,6 +31,11 @@ services:
     environment:
       TRACEFORGE_CHAOS_PROFILE: mixed
       TRACEFORGE_CHAOS_SEED: "42"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   collector:
     build: .
@@ -33,6 +46,7 @@ services:
       TRACEFORGE_DATABASE_URL: postgresql+psycopg://traceforge:traceforge@postgres:5432/traceforge
       TRACEFORGE_COLLECTOR_HOST: 0.0.0.0
       TRACEFORGE_CHAOS_URL: http://chaos:8090
+      TRACEFORGE_OTLP_ENDPOINT: http://jaeger:4318
     volumes:
       - tfdata:/data
     depends_on:
@@ -40,6 +54,13 @@ services:
         condition: service_healthy
       chaos:
         condition: service_started
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
 volumes:
   pgdata:

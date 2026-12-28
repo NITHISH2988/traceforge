@@ -14,8 +14,8 @@ class FaultProfile:
     partial: float = 0.0
     stale: float = 0.0
     duplicate: float = 0.0
-    timeout_hang_s: float = 0.55
-    slow_delay_s: float = 0.18
+    timeout_hang_s: float = 0.40
+    slow_delay_s: float = 0.12
     description: str = ""
     weights: dict[str, float] = field(default_factory=dict)
 

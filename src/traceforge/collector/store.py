@@ -29,10 +29,10 @@ traces_table = Table(
     Column("trace_id", String(64), primary_key=True),
     Column("name", String(256), nullable=False),
     Column("service_name", String(128), nullable=False),
-    Column("started_at", Float, nullable=False),
+    Column("started_at", Float, nullable=False, index=True),
     Column("ended_at", Float),
     Column("duration_ms", Float),
-    Column("status", String(16), nullable=False),
+    Column("status", String(16), nullable=False, index=True),
     Column("span_count", Integer, nullable=False, default=0),
     Column("attributes", Text, nullable=False, default="{}"),
 )
@@ -117,6 +117,23 @@ class Store:
                         for span in trace.spans
                     ],
                 )
+
+    def count_traces(self) -> int:
+        from sqlalchemy import func
+
+        with self.engine.connect() as conn:
+            value = conn.execute(select(func.count()).select_from(traces_table)).scalar_one()
+        return int(value)
+
+    def apply_retention(self, older_than: float) -> int:
+        with self.engine.begin() as conn:
+            old = conn.execute(select(traces_table.c.trace_id).where(traces_table.c.started_at < older_than)).all()
+            ids = [row[0] for row in old]
+            if not ids:
+                return 0
+            conn.execute(delete(spans_table).where(spans_table.c.trace_id.in_(ids)))
+            conn.execute(delete(traces_table).where(traces_table.c.trace_id.in_(ids)))
+        return len(ids)
 
     def list_traces(self, *, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
         stmt = select(traces_table).order_by(traces_table.c.started_at.desc()).limit(limit).offset(offset)

@@ -29,4 +29,5 @@ def test_eval_compares_variants(chaos_server):
     assert "resilient" in markdown
     assert exporter.traces
     healthy = report["by_profile"]["healthy"]["naive"]
-    assert healthy["recovery_rate"] is None
+    assert healthy["recovery"] is None
+    assert "ci95" in healthy["task_success"]

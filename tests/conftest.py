@@ -49,6 +49,9 @@ def collector_client(tmp_path) -> Iterator[TestClient]:
         openai_model="mock",
         data_dir=tmp_path,
         dashboard_dir=tmp_path / "missing-dashboard",
+        api_key="",
+        retention_hours=0,
+        otlp_endpoint="",
     )
     store = Store(settings.database_url)
     app = create_app(settings, store=store)

@@ -67,6 +67,16 @@ def test_redactor_strips_secrets_and_emails():
     assert redacted["user"] == "[redacted-email]"
     assert redacted["nested"]["api_key"] == "[redacted]"
     assert redacted["nested"]["note"] == "ok"
+    pii = default_redactor(
+        {
+            "phone": "415-555-0100",
+            "card": "4111 1111 1111 1111",
+            "jwt": "eyJhbGciOiJIUzI1NiJ9.aaa.bbb",
+        }
+    )
+    assert pii["phone"] == "[redacted-phone]"
+    assert "[redacted-card]" in pii["card"]
+    assert pii["jwt"] == "[redacted-jwt]"
 
 
 def test_decorator_records_io(memory_tracer):

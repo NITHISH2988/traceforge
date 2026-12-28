@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("--variant", choices=["naive", "resilient"], default="resilient")
 
     eval_cmd = sub.add_parser("eval", help="Run the recovery eval")
-    eval_cmd.add_argument("--n", type=int, default=10)
+    eval_cmd.add_argument("--n", type=int, default=100)
     eval_cmd.add_argument("--seed", type=int, default=42)
     eval_cmd.add_argument("--out", default="reports")
 
@@ -187,7 +187,7 @@ def _demo() -> int:
         report = run_eval(
             chaos_url=settings.chaos_url,
             collector_url=settings.collector_url,
-            n_per_profile=8,
+            n_per_profile=100,
             seed=42,
         )
         write_reports(report, Path("reports"))
@@ -233,14 +233,17 @@ def _wait_for(url: str, timeout_s: float = 15.0) -> None:
 def _print_summary(report: dict[str, object]) -> None:
     summary = report["summary"]
     assert isinstance(summary, dict)
-    print("variant     success   correct   recovery   p95_ms   retries")
+    print("variant     task_success   correct   recovery   p95_ms   retries")
     for variant in ("naive", "resilient"):
         row = summary[variant]
         assert isinstance(row, dict)
-        recovery = row["recovery_rate"]
-        recovery_text = "n/a" if recovery is None else f"{recovery:.1%}"
+        task = row["task_success"]
+        correct = row["correct_answer"]
+        recovery = row["recovery"]
+        assert isinstance(task, dict) and isinstance(correct, dict)
+        recovery_text = "n/a" if not recovery else f"{recovery['rate']:.1%}"
         print(
-            f"{variant:<10}  {row['task_success']:.1%}    {row['correct_answer_rate']:.1%}    "
+            f"{variant:<10}  {task['rate']:.1%}         {correct['rate']:.1%}    "
             f"{recovery_text}     {row['p95_latency_ms']:.1f}    {row['mean_retries']:.2f}"
         )
 

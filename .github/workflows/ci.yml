@@ -20,17 +20,29 @@ jobs:
         run: |
           python -m pip install -U pip
           pip install -e ".[dev]"
-          cd dashboard && npm install && npm run build
+          cd dashboard && npm ci && npm run build
       - name: Lint
         run: |
           ruff check src tests
           ruff format --check src tests
+          cd dashboard && npm run lint
       - name: Type check
-        run: mypy src/traceforge
+        run: |
+          mypy src/traceforge
+          cd dashboard && npx tsc --noEmit
       - name: Test
-        run: pytest
+        run: |
+          pytest --cov=traceforge --cov-fail-under=85
+          cd dashboard && npm test
       - name: Demo
         run: python -m traceforge demo
+      - name: Playwright
+        run: |
+          python -m traceforge chaos --host 127.0.0.1 --port 8090 &
+          python -m traceforge collector --host 127.0.0.1 --port 8080 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ready && break; sleep 1; done
+          python -m traceforge eval --n 2 --seed 42 --out /tmp/tf-eval
+          cd dashboard && npx playwright install --with-deps chromium && npm run e2e
 
   docker:
     runs-on: ubuntu-latest
@@ -38,3 +50,30 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build image
         run: docker build -t traceforge:ci .
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose e2e
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8080/ready && curl -fsS http://127.0.0.1:8090/health && break
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:8080/ready
+          curl -fsS http://127.0.0.1:8090/orders/ORD-1001
+          docker compose down -v
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: python, javascript-typescript
+      - uses: github/codeql-action/analyze@v3

@@ -2,22 +2,23 @@
 
 TraceForge records what an AI agent actually did, then scores whether it recovered when the tools around it misbehaved.
 
-When an agent calls a tool, retrieves a document, invokes a model, and still returns the wrong answer, the useful question is which step failed. The model may have been confused. The API may have returned stale or incomplete data. A tool call may have timed out. A retry may have changed the result. TraceForge keeps that execution as a trace tree and, separately, runs the same agent against a mock service that injects those faults on purpose.
+When an agent calls a tool, retrieves a document, invokes a model, and still returns the wrong answer, the useful question is which step failed. The model may have been confused. The API may have returned stale or incomplete data. A tool call may have timed out. A retry may have changed the result. TraceForge keeps that execution as a trace tree and runs the same agent against a mock service that injects those faults on purpose.
 
 Tracing tools such as Langfuse, Phoenix, and LangSmith already cover span capture. The part this project is built around is the chaos and recovery loop: seedable unreliable APIs, a naive agent next to a resilient one, and a report that compares task success, correct answers, recovery rate, p95 latency, and retries.
 
 ## What is in this repo
 
-- A Python tracing SDK with nested spans for agent steps, retrieval, tool calls, and LLM calls. Spans carry inputs and outputs, a redaction hook, errors, retries, token counts, latency, and time to first token for streaming.
-- A collector API that ingests traces, lists them, returns a trace tree, and serves per-span detail.
-- A mock order-status service with named fault profiles: timeout, slow, 5xx, partial payload, stale data, and duplicate delivery.
-- A demo agent that answers order-status questions, in naive and resilient variants. The resilient path uses timeouts, retries with backoff and jitter, a circuit breaker, payload checks, fallback, and idempotency keys.
-- A recovery eval that runs seeded scenarios and writes JSON and Markdown reports.
-- A dashboard with a trace list, waterfall, span detail, eval tables, and a helper panel.
+- A Python tracing SDK with nested spans for agent steps, retrieval, tool calls, and LLM calls. Export is batched, bounded, and fail-open. Spans carry inputs and outputs, redaction, errors, retries, token counts, latency, and time to first token.
+- A collector API under `/v1` that ingests traces, lists them with pagination, returns a trace tree, and serves per-span detail. It also exposes health, readiness, Prometheus metrics, and an OpenAPI document.
+- An OTLP/HTTP export path so the same spans can go to Jaeger or another OpenTelemetry backend.
+- A mock order-status service with named fault profiles: timeout, slow, 5xx, partial payload, stale data, and duplicate delivery. A separate ack endpoint proves idempotent side effects.
+- A demo agent that answers order-status questions, in naive and resilient variants. The resilient path uses a request deadline, a hedged first read, retries with backoff and jitter, a circuit breaker, payload checks, idempotency keys, and a labelled last-known-good fallback. It never invents a status.
+- A recovery eval with 100 seeded scenarios per profile, Wilson intervals for rates, and bootstrap intervals for p95 latency.
+- A TypeScript dashboard with a trace list, waterfall, span detail, eval tables, and a helper panel.
 
 The default LLM is a deterministic scripted mock, so the demo and tests run offline. Any OpenAI-compatible endpoint can be plugged in with environment variables.
 
-Span attributes follow OpenTelemetry GenAI semantic conventions where they apply, including `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, and `gen_ai.tool.name`. TraceForge-specific recovery fields use a `traceforge.*` prefix.
+Span attributes follow OpenTelemetry GenAI semantic conventions where they apply, including `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, and `gen_ai.tool.name`.
 
 ## Architecture
 
@@ -30,6 +31,7 @@ flowchart LR
   end
 
   SDK[Tracing SDK] --> COL[Collector API]
+  SDK --> OTLP[OTLP / Jaeger]
   agent --> SDK
   T --> CHAOS[Chaos order service]
   COL --> DB[(SQLite or Postgres)]
@@ -40,9 +42,9 @@ flowchart LR
   UI --> SUM["Trace summary seam"]
 ```
 
-The collector stores traces in SQLite by default. Set `TRACEFORGE_DATABASE_URL` to a Postgres URL when you want the compose stack.
+The collector stores traces in SQLite by default. Set `TRACEFORGE_DATABASE_URL` to a Postgres URL when you want the compose stack. Schema changes live in Alembic migrations.
 
-`GET /v1/traces/{trace_id}/summary` turns a stored trace into plain text. The dashboard helper panel shows that summary today. A later in-browser model can rewrite the same summary in ordinary language without changing the collector contract.
+`GET /v1/traces/{trace_id}/summary` turns a stored trace into plain text. The dashboard helper panel shows that summary today. A later in-browser model can rewrite the same summary without changing the collector contract.
 
 ## Quickstart
 
@@ -55,19 +57,16 @@ make install
 make demo
 ```
 
-`make demo` builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090, runs a naive and a resilient question, executes the recovery eval, and checks that the dashboard responds.
+`make demo` builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090, runs a naive and a resilient question, executes the 100-run recovery eval, and checks that the dashboard responds.
 
 To keep the UI up after a demo:
 
 ```bash
-# terminal 1
 .venv/bin/python -m traceforge chaos --profile mixed --seed 42
-
-# terminal 2
 .venv/bin/python -m traceforge collector
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). OpenAPI is at `/docs`. Metrics are at `/metrics`.
 
 Ask one question:
 
@@ -84,37 +83,56 @@ export OPENAI_API_KEY=...
 export OPENAI_MODEL=gpt-4o-mini
 ```
 
-Postgres and both services:
+Set `TRACEFORGE_API_KEY` before exposing the collector beyond localhost.
+
+Postgres, Jaeger, and both services:
 
 ```bash
 docker compose up --build
 ```
 
-The compose file points the collector at Postgres. SQLite remains the default when you run the processes directly.
-
 ## Eval numbers
 
-These figures come from `make demo` on this tree: 8 seeded scenarios per fault profile, seed base 42, scripted mock LLM, 8 profiles.
+These figures come from the versioned artifact in `reports/v1`: 100 seeded scenarios per profile, seed base 42, scripted mock LLM, 2000 ms SLA.
 
-| Variant | Task success | Correct answer | Recovery rate | p95 latency | Mean retries |
+Task success means the answer contains the ground-truth status, the run finished within the SLA, and the agent did not invent a status or serve a stale fallback as if it were fresh. Answered only means the agent returned a string. In the first Phase 1 cut, task success was defined as answered, which is why both agents showed 100%.
+
+| Variant | Answered | Task success | Correct answer | Recovery | p95 latency |
 |---|---:|---:|---:|---:|---:|
-| naive | 100.0% | 62.5% | 0.0% | 407.9 ms | 0.00 |
-| resilient | 100.0% | 84.4% | 50.0% | 866.3 ms | 0.25 |
+| naive | 100.0% (99.5-100.0) | 53.2% (49.8-56.7) | 53.2% (49.8-56.7) | 0.0% (0.0-1.2) | 303.7 ms (303.5-303.8) |
+| resilient | 100.0% (99.5-100.0) | 94.4% (92.6-95.8) | 94.4% (92.6-95.8) | 83.0% (78.0-87.1) | 366.3 ms (362.2-548.4) |
 
-Both agents always returned an answer. The naive agent never recovered from a failed first tool call. The resilient agent recovered on half of those failed-first runs and lifted the correct-answer rate from 62.5% to 84.4%. Its p95 is higher because timeout retries wait out the mock service.
+Intervals are 95% Wilson intervals for rates and bootstrap intervals for p95.
 
-A few profile-level results from the same run:
+The earlier resilient agent recovered from timeouts about half the time because its circuit breaker opened after three failures inside one lookup and aborted the remaining retries. The breaker now protects the process, while each lookup keeps its own deadline and retry budget. On the timeout profile the resilient agent now scores 88.0% task success (80.2-93.0) and 78.2% recovery (65.6-87.1). Naive timeout task success is 25.0% (17.5-34.3).
 
-| Profile | Naive correct | Resilient correct | What changed |
-|---|---:|---:|---|
-| healthy | 100.0% | 100.0% | No faults. Both agents match. |
-| timeout | 25.0% | 50.0% | Retries recovered some hung calls. Remaining misses exhausted the retry budget. |
-| http_5xx | 62.5% | 87.5% | Retries after 503s. |
-| stale | 37.5% | 75.0% | The resilient agent rejected old payloads and retried. |
-| duplicate | 50.0% | 100.0% | The resilient parser selected the delivery for the requested order. |
-| mixed | 75.0% | 100.0% | Combined faults on this seed set. |
+| Profile | Naive task success | Resilient task success |
+|---|---:|---:|
+| healthy | 100.0% | 100.0% |
+| timeout | 25.0% | 88.0% |
+| slow | 100.0% | 100.0% |
+| http_5xx | 36.0% | 93.0% |
+| partial | 41.0% | 87.0% |
+| stale | 41.0% | 87.0% |
+| duplicate | 30.0% | 100.0% |
+| mixed | 53.0% | 100.0% |
 
-The full table is in `reports/recovery-eval.md`. Re-running `make demo` regenerates it from the same seeds.
+Re-running `make demo` regenerates the report from the same seeds. The committed copy is `reports/v1/recovery-eval.md`.
+
+## SDK overhead
+
+`python scripts/bench_sdk.py` records a two-span trace 2000 times with an in-memory exporter. On this machine the median cost was 30.7 µs and p95 was 41.2 µs. Export to the collector happens on a background thread, so a slow collector does not add that cost to the host request. If the queue is full, the SDK drops the trace and increments a drop counter.
+
+## Load test
+
+A 20-second Locust run against the local collector, 20 users:
+
+| Endpoint | Requests | Failures | Throughput | p95 |
+|---|---:|---:|---:|---:|
+| POST `/v1/traces` | 5084 | 0 | 256 req/s | 110 ms |
+| GET `/v1/traces?limit=20` | 1709 | 0 | 86 req/s | 18 ms |
+
+These numbers are from SQLite on a small cloud VM. They are a baseline, not a capacity plan.
 
 ## Tracing SDK
 
@@ -134,14 +152,17 @@ with tracer.start_trace("answer_order_question", kind="agent") as root:
         llm.set_tokens(input_tokens=42, output_tokens=8)
 ```
 
-Inputs and outputs pass through a redactor that strips common secret keys, bearer tokens, and email addresses. Pass a custom redactor to `Tracer` if a payload needs a stricter rule.
+Inputs and outputs pass through a redactor that strips common secret keys, bearer tokens, JWTs, emails, phone numbers, and card-like numbers.
 
 ## Collector API
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/health` | Liveness |
+| GET | `/ready` | Readiness, including a storage check |
+| GET | `/metrics` | Prometheus metrics |
 | POST | `/v1/traces` | Ingest a completed trace |
-| GET | `/v1/traces` | List traces |
+| GET | `/v1/traces` | List traces with limit, offset, and total |
 | GET | `/v1/traces/{trace_id}` | Trace tree and spans |
 | GET | `/v1/traces/{trace_id}/summary` | Trace-to-text summary |
 | GET | `/v1/spans/{span_id}` | Span detail |
@@ -154,6 +175,8 @@ Inputs and outputs pass through a redactor that strips common secret keys, beare
 
 Fault choice is a SHA-256 draw over `(seed, profile, order_id, attempt)`, so the same seed produces the same sequence. Reset with `POST /admin/reset?profile=timeout&seed=42`.
 
+`POST /orders/{order_id}/ack` increments an ack counter once per `Idempotency-Key`. Replaying the same key returns the original result.
+
 ## Development
 
 ```bash
@@ -162,7 +185,15 @@ make typecheck
 make test
 ```
 
-CI runs Ruff, mypy, pytest, the dashboard build, `python -m traceforge demo`, and a Docker image build.
+CI runs Ruff, mypy, pytest with a coverage gate, dashboard lint and unit tests, `python -m traceforge demo`, a Docker image build, and a docker-compose e2e check.
+
+## Known limitations
+
+- The default eval uses a scripted mock LLM, so it measures tool recovery rather than model quality.
+- Last-known-good fallback is cleared between eval scenarios, so the committed numbers come from retries and hedging, not from cache hits.
+- API-key auth is off until `TRACEFORGE_API_KEY` is set, which keeps the local demo simple.
+- SQLite ingest p95 rises under concurrent writes. Compose uses Postgres for that reason.
+- The dashboard helper panel shows a deterministic summary. The in-browser model rewrite is still a later phase.
 
 ## Roadmap
 

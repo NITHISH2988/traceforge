@@ -48,6 +48,8 @@ class ScriptedMockLLM:
         status_match = _STATUS.search(tool_section or "")
         if status_match:
             status = status_match.group(1).lower()
+            if "stale=true" in tool_section or "last_known_good" in tool_section:
+                return f"Order {order_id} was last known as {status}; this value may be stale."
             return f"Order {order_id} is currently {status}."
         return f"I could not confirm the status of {order_id} from the available data."
 

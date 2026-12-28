@@ -27,6 +27,9 @@ class Settings:
     openai_model: str
     data_dir: Path
     dashboard_dir: Path
+    api_key: str
+    retention_hours: float
+    otlp_endpoint: str
 
     @property
     def sqlite_path(self) -> Path:
@@ -55,4 +58,7 @@ def load_settings() -> Settings:
         openai_model=_env("OPENAI_MODEL", "gpt-4o-mini"),
         data_dir=data_dir,
         dashboard_dir=dashboard_dir,
+        api_key=_env("TRACEFORGE_API_KEY", ""),
+        retention_hours=float(_env("TRACEFORGE_RETENTION_HOURS", "168")),
+        otlp_endpoint=_env("TRACEFORGE_OTLP_ENDPOINT", ""),
     )

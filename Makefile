@@ -4,7 +4,7 @@ BIN := $(VENV)/bin
 PIP := $(BIN)/pip
 PY := $(BIN)/python
 
-.PHONY: install lint typecheck test dashboard demo serve clean
+.PHONY: install lint typecheck test dashboard demo serve bench load clean
 
 install:
 	$(PYTHON) -m venv $(VENV)
@@ -15,12 +15,15 @@ install:
 lint:
 	$(BIN)/ruff check src tests
 	$(BIN)/ruff format --check src tests
+	cd dashboard && npm run lint
 
 typecheck:
 	$(BIN)/mypy src/traceforge
+	cd dashboard && npx tsc --noEmit
 
 test:
-	$(BIN)/pytest
+	$(BIN)/pytest --cov=traceforge --cov-fail-under=85
+	cd dashboard && npm test
 
 dashboard:
 	cd dashboard && npm install && npm run build
@@ -31,5 +34,11 @@ demo: dashboard
 serve:
 	$(PY) -m traceforge collector --host 127.0.0.1 --port 8080
 
+bench:
+	$(PY) scripts/bench_sdk.py
+
+load:
+	$(BIN)/locust -f scripts/locustfile.py --headless -u 20 -r 10 -t 20s --host http://127.0.0.1:8080 --only-summary
+
 clean:
-	rm -rf $(VENV) dashboard/node_modules dashboard/dist data reports/*.json .pytest_cache .ruff_cache .mypy_cache
+	rm -rf $(VENV) dashboard/node_modules dashboard/dist data .pytest_cache .ruff_cache .mypy_cache .coverage

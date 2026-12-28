@@ -21,6 +21,8 @@ class ChaosState:
         self.attempts: dict[str, int] = {}
         self.idempotency: dict[str, dict[str, Any]] = {}
         self.last_delivery: dict[str, Any] | None = None
+        self.ack_counts: dict[str, int] = {}
+        self.side_effects: dict[str, dict[str, Any]] = {}
 
     def reset(self, profile: str | None = None, seed: int | None = None) -> None:
         if profile is not None:
@@ -30,6 +32,8 @@ class ChaosState:
         self.attempts.clear()
         self.idempotency.clear()
         self.last_delivery = None
+        self.ack_counts.clear()
+        self.side_effects.clear()
 
     def next_attempt(self, order_id: str) -> int:
         key = f"{self.seed}:{self.profile_name}:{order_id}"
@@ -72,6 +76,26 @@ def create_chaos_app(
             get_profile(profile)
         state.reset(profile=profile, seed=seed)
         return {"profile": state.profile_name, "seed": state.seed, "status": "reset"}
+
+    @app.post("/orders/{order_id}/ack")
+    def ack_order(
+        order_id: str,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ) -> JSONResponse:
+        if get_order(order_id) is None:
+            raise HTTPException(status_code=404, detail=f"unknown order {order_id}")
+        if idempotency_key and idempotency_key in state.side_effects:
+            cached = state.side_effects[idempotency_key]
+            return JSONResponse(cached["body"], status_code=cached["status_code"])
+        state.ack_counts[order_id] = state.ack_counts.get(order_id, 0) + 1
+        body = {"order_id": order_id, "acked": True, "ack_count": state.ack_counts[order_id]}
+        if idempotency_key:
+            state.side_effects[idempotency_key] = {"status_code": 200, "body": body}
+        return JSONResponse(body, status_code=200)
+
+    @app.get("/orders/{order_id}/ack")
+    def ack_status(order_id: str) -> dict[str, Any]:
+        return {"order_id": order_id, "ack_count": state.ack_counts.get(order_id, 0)}
 
     @app.get("/orders/{order_id}")
     async def get_order_status(

@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { getLatestEval, getTrace, getTraceSummary, listTraces } from "./api.js";
+import { getLatestEval, getTrace, getTraceSummary, listTraces } from "./api";
+import { formatMs, formatRate, recoveryLabel } from "./metrics";
+import type { EvalReport, MetricRow, Span, TraceDetail, TraceSummary } from "./types";
 
 const TABS = [
   { id: "traces", label: "Traces" },
   { id: "eval", label: "Recovery eval" },
-];
+] as const;
 
 export default function App() {
-  const [tab, setTab] = useState("traces");
-  const [traces, setTraces] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [trace, setTrace] = useState(null);
-  const [spanId, setSpanId] = useState(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("traces");
+  const [traces, setTraces] = useState<TraceSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [trace, setTrace] = useState<TraceDetail | null>(null);
+  const [spanId, setSpanId] = useState<string | null>(null);
   const [summary, setSummary] = useState("");
-  const [evalReport, setEvalReport] = useState(null);
+  const [evalReport, setEvalReport] = useState<EvalReport | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -23,21 +26,21 @@ export default function App() {
         const payload = await listTraces();
         if (cancelled) return;
         setTraces(payload.traces);
-        if (!selectedId && payload.traces[0]) {
-          setSelectedId(payload.traces[0].trace_id);
-        }
+        setSelectedId((current) => current ?? payload.traces[0]?.trace_id ?? null);
         setError("");
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) setError(err instanceof Error ? err.message : "failed to load traces");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
-    load();
-    const timer = setInterval(load, 4000);
+    void load();
+    const timer = setInterval(() => void load(), 4000);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [selectedId]);
+  }, []);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -45,18 +48,18 @@ export default function App() {
     async function loadTrace() {
       try {
         const [detail, summaryPayload] = await Promise.all([
-          getTrace(selectedId),
-          getTraceSummary(selectedId),
+          getTrace(selectedId as string),
+          getTraceSummary(selectedId as string),
         ]);
         if (cancelled) return;
         setTrace(detail);
         setSummary(summaryPayload.summary);
         setSpanId(detail.spans[0]?.span_id ?? null);
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) setError(err instanceof Error ? err.message : "failed to load trace");
       }
     }
-    loadTrace();
+    void loadTrace();
     return () => {
       cancelled = true;
     };
@@ -66,7 +69,7 @@ export default function App() {
     if (tab !== "eval") return;
     getLatestEval()
       .then(setEvalReport)
-      .catch((err) => setError(err.message));
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "failed to load eval"));
   }, [tab]);
 
   const selectedSpan = useMemo(() => {
@@ -81,11 +84,12 @@ export default function App() {
           <p className="eyebrow">TraceForge</p>
           <h1>See why the agent got it wrong</h1>
         </div>
-        <nav>
+        <nav aria-label="Dashboard sections">
           {TABS.map((item) => (
             <button
               key={item.id}
               className={tab === item.id ? "tab active" : "tab"}
+              aria-pressed={tab === item.id}
               onClick={() => setTab(item.id)}
             >
               {item.label}
@@ -94,13 +98,18 @@ export default function App() {
         </nav>
       </header>
 
-      {error ? <p className="banner">{error}</p> : null}
+      {error ? (
+        <p className="banner" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {tab === "traces" ? (
         <main className="layout">
-          <section className="panel list">
-            <h2>Recent traces</h2>
-            {traces.length === 0 ? (
+          <section className="panel list" aria-labelledby="trace-list-heading">
+            <h2 id="trace-list-heading">Recent traces</h2>
+            {loading ? <p className="muted">Loading traces…</p> : null}
+            {!loading && traces.length === 0 ? (
               <p className="muted">No traces yet. Run make demo to populate the collector.</p>
             ) : (
               <ul>
@@ -113,7 +122,7 @@ export default function App() {
                       <span className={`pill ${item.status}`}>{item.status}</span>
                       <strong>{item.name}</strong>
                       <span className="muted">
-                        {item.attributes?.["traceforge.agent.variant"] || item.service_name} ·{" "}
+                        {String(item.attributes?.["traceforge.agent.variant"] ?? item.service_name)} ·{" "}
                         {formatMs(item.duration_ms)}
                       </span>
                     </button>
@@ -123,8 +132,8 @@ export default function App() {
             )}
           </section>
 
-          <section className="panel waterfall">
-            <h2>Waterfall</h2>
+          <section className="panel waterfall" aria-labelledby="waterfall-heading">
+            <h2 id="waterfall-heading">Waterfall</h2>
             {trace ? (
               <Waterfall trace={trace} selectedId={spanId} onSelect={setSpanId} />
             ) : (
@@ -154,7 +163,15 @@ export default function App() {
   );
 }
 
-function Waterfall({ trace, selectedId, onSelect }) {
+function Waterfall({
+  trace,
+  selectedId,
+  onSelect,
+}: {
+  trace: TraceDetail;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
   const start = Math.min(...trace.spans.map((span) => span.started_at));
   const end = Math.max(...trace.spans.map((span) => span.ended_at || span.started_at));
   const total = Math.max((end - start) * 1000, 1);
@@ -176,7 +193,7 @@ function Waterfall({ trace, selectedId, onSelect }) {
           >
             <span className="wf-label" style={{ paddingLeft: `${depth * 14}px` }}>
               <span className={`kind ${span.kind}`}>{span.kind}</span>
-              {span.name}
+              <span>{span.name}</span>
             </span>
             <span className="wf-track">
               <span
@@ -192,7 +209,7 @@ function Waterfall({ trace, selectedId, onSelect }) {
   );
 }
 
-function SpanDetail({ span }) {
+function SpanDetail({ span }: { span: Span }) {
   return (
     <div className="detail">
       <p>
@@ -225,7 +242,7 @@ function SpanDetail({ span }) {
   );
 }
 
-function EvalView({ report }) {
+function EvalView({ report }: { report: EvalReport | null }) {
   if (!report) {
     return (
       <main className="panel eval-empty">
@@ -234,7 +251,6 @@ function EvalView({ report }) {
       </main>
     );
   }
-  const profiles = report.config.profiles;
   return (
     <main className="eval">
       <section className="panel">
@@ -244,7 +260,7 @@ function EvalView({ report }) {
         </p>
         <MetricsTable rows={["naive", "resilient"].map((variant) => [variant, report.summary[variant]])} />
       </section>
-      {profiles.map((profile) => (
+      {report.config.profiles.map((profile) => (
         <section className="panel" key={profile}>
           <h2>{profile}</h2>
           <MetricsTable
@@ -256,7 +272,7 @@ function EvalView({ report }) {
   );
 }
 
-function MetricsTable({ rows }) {
+function MetricsTable({ rows }: { rows: Array<[string, MetricRow]> }) {
   return (
     <table>
       <thead>
@@ -273,9 +289,9 @@ function MetricsTable({ rows }) {
         {rows.map(([variant, row]) => (
           <tr key={variant}>
             <td>{variant}</td>
-            <td>{pct(row.task_success)}</td>
-            <td>{pct(row.correct_answer_rate)}</td>
-            <td>{row.recovery_rate == null ? "n/a" : pct(row.recovery_rate)}</td>
+            <td>{formatRate(row.task_success)}</td>
+            <td>{formatRate(row.correct_answer)}</td>
+            <td>{recoveryLabel(row)}</td>
             <td>{row.p95_latency_ms.toFixed(1)}</td>
             <td>{row.mean_retries.toFixed(2)}</td>
           </tr>
@@ -285,20 +301,11 @@ function MetricsTable({ rows }) {
   );
 }
 
-function flattenTree(nodes, depth = 0) {
-  const rows = [];
+function flattenTree(nodes: Span[] | undefined, depth = 0): Array<{ span: Span; depth: number }> {
+  const rows: Array<{ span: Span; depth: number }> = [];
   for (const node of nodes || []) {
     rows.push({ span: node, depth });
     rows.push(...flattenTree(node.children, depth + 1));
   }
   return rows;
-}
-
-function formatMs(value) {
-  if (value == null) return "—";
-  return `${Number(value).toFixed(1)} ms`;
-}
-
-function pct(value) {
-  return `${(Number(value) * 100).toFixed(1)}%`;
 }

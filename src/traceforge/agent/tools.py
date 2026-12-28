@@ -13,6 +13,30 @@ class ToolError(RuntimeError):
         self.retryable = retryable
 
 
+def ack_order(
+    client: httpx.Client,
+    chaos_url: str,
+    order_id: str,
+    *,
+    idempotency_key: str,
+    timeout_s: float = 0.4,
+) -> dict[str, Any]:
+    try:
+        response = client.post(
+            f"{chaos_url.rstrip('/')}/orders/{order_id}/ack",
+            headers={"Idempotency-Key": idempotency_key},
+            timeout=timeout_s,
+        )
+    except httpx.HTTPError as exc:
+        raise ToolError(f"ack failed for {order_id}: {exc}") from exc
+    if response.status_code >= 400:
+        raise ToolError(f"ack returned {response.status_code}")
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ToolError("ack returned a non-object payload")
+    return payload
+
+
 def fetch_order(
     client: httpx.Client,
     chaos_url: str,

@@ -1,4 +1,9 @@
-"""Simple circuit breaker for the order-status dependency."""
+"""Circuit breaker for the order-status dependency.
+
+The breaker protects the process across calls. A single request's retry budget
+is independent: opening the breaker after three failures inside one lookup
+would abort retries that still have time left on the request deadline.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +15,7 @@ class CircuitOpenError(RuntimeError):
 
 
 class CircuitBreaker:
-    def __init__(self, *, failure_threshold: int = 3, reset_timeout_s: float = 1.5) -> None:
+    def __init__(self, *, failure_threshold: int = 8, reset_timeout_s: float = 1.5) -> None:
         self.failure_threshold = failure_threshold
         self.reset_timeout_s = reset_timeout_s
         self.failures = 0
