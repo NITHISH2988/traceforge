@@ -190,7 +190,7 @@ def _demo() -> int:
             n_per_profile=100,
             seed=42,
         )
-        write_reports(report, Path("reports"))
+        write_reports(report, Path("reports/demo"))
         _print_summary(report)
 
         traces = httpx.get(f"{settings.collector_url}/v1/traces", params={"limit": 200}, timeout=5.0)

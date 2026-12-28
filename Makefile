@@ -4,7 +4,14 @@ BIN := $(VENV)/bin
 PIP := $(BIN)/pip
 PY := $(BIN)/python
 
-.PHONY: install lint typecheck test dashboard demo serve bench load clean
+.PHONY: help install lint typecheck test dashboard demo serve bench load clean
+
+help:
+	@echo "make demo       Build the dashboard and run the local demo."
+	@echo "                Eval output goes to reports/demo/ and does not rewrite reports/v1."
+	@echo "make test       Run pytest with the coverage gate and dashboard unit tests."
+	@echo "make lint       Run Ruff and dashboard ESLint."
+	@echo "make typecheck  Run mypy and tsc."
 
 install:
 	$(PYTHON) -m venv $(VENV)

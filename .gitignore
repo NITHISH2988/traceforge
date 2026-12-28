@@ -214,6 +214,7 @@ tempCodeRunnerFile.py
 # TraceForge
 data/
 reports/*.json
+reports/demo/
 dashboard/node_modules/
 dashboard/dist/
 dashboard/test-results/

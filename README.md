@@ -57,7 +57,7 @@ make install
 make demo
 ```
 
-`make demo` builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090, runs a naive and a resilient question, executes the 100-run recovery eval, and checks that the dashboard responds.
+`make demo` builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090, runs a naive and a resilient question, executes the 100-run recovery eval, and checks that the dashboard responds. The demo writes its eval output to `reports/demo/`, which is gitignored. It does not rewrite the published baseline in `reports/v1`. The dashboard metrics strip reads that published artifact.
 
 To keep the UI up after a demo:
 
@@ -129,7 +129,7 @@ The earlier resilient agent recovered from timeouts about half the time because 
 | duplicate | 30.0% | 100.0% |
 | mixed | 53.0% | 100.0% |
 
-Re-running `make demo` regenerates the report from the same seeds. The committed copy is `reports/v1/recovery-eval.md`.
+The committed baseline is `reports/v1/recovery-eval.md`. `make demo` writes a fresh run to `reports/demo/` and leaves `reports/v1` unchanged.
 
 ## SDK overhead
 

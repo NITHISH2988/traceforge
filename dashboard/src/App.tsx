@@ -1,23 +1,45 @@
-import { useEffect, useMemo, useState } from "react";
-import { getLatestEval, getTrace, getTraceSummary, listTraces } from "./api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getBenchmarks, getLatestEval, getTrace, getTraceSummary, listTraces, replayTrace, type ReplayResult } from "./api";
+import { mountCopilot, type CopilotHandle, type CopilotTelemetry } from "./copilot";
+import { formatUsd, TOKEN_PRICING, traceTokenCost } from "./cost";
+import { diagnoseTrace, type Diagnosis } from "./diagnosis";
 import { formatMs, formatRate, recoveryLabel } from "./metrics";
 import type { EvalReport, MetricRow, Span, TraceDetail, TraceSummary } from "./types";
 
-const TABS = [
-  { id: "traces", label: "Traces" },
-  { id: "eval", label: "Recovery eval" },
-] as const;
+type Theme = "dark" | "light";
 
 export default function App() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("traces");
+  const [theme, setTheme] = useState<Theme>("dark");
   const [traces, setTraces] = useState<TraceSummary[]>([]);
+  const [query, setQuery] = useState("");
+  const [outcomeFilter, setOutcomeFilter] = useState<"ALL" | "PASSED" | "RECOVERED" | "FAILED">("ALL");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [trace, setTrace] = useState<TraceDetail | null>(null);
   const [spanId, setSpanId] = useState<string | null>(null);
   const [summary, setSummary] = useState("");
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [triageMs, setTriageMs] = useState<number | null>(null);
+  const [benchmarks, setBenchmarks] = useState<EvalReport | null>(null);
   const [evalReport, setEvalReport] = useState<EvalReport | null>(null);
+  const [showEval, setShowEval] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [inspectorTab, setInspectorTab] = useState<"input" | "output" | "attributes">("input");
+  const [replay, setReplay] = useState<ReplayResult | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  const [telemetry, setTelemetry] = useState<CopilotTelemetry>({
+    triageMs: null,
+    ragMs: null,
+    ttftMs: null,
+    ragBackend: "hash",
+    generator: "extractive",
+  });
+  const copilotHost = useRef<HTMLDivElement | null>(null);
+  const copilot = useRef<CopilotHandle | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,6 +65,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    getBenchmarks()
+      .then(setBenchmarks)
+      .catch(() => {
+        getLatestEval()
+          .then(setBenchmarks)
+          .catch(() => undefined);
+      });
+  }, []);
+
+  useEffect(() => {
     if (!selectedId) return;
     let cancelled = false;
     async function loadTrace() {
@@ -52,9 +84,17 @@ export default function App() {
           getTraceSummary(selectedId as string),
         ]);
         if (cancelled) return;
+        const started = performance.now();
+        const card = diagnoseTrace(detail);
         setTrace(detail);
         setSummary(summaryPayload.summary);
+        setDiagnosis(card);
         setSpanId(detail.spans[0]?.span_id ?? null);
+        setReplay(null);
+        const elapsed = performance.now() - started;
+        setTriageMs(elapsed);
+        setTelemetry((current) => ({ ...current, triageMs: elapsed }));
+        copilot.current?.setTrace(detail, card, summaryPayload.summary);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "failed to load trace");
       }
@@ -66,37 +106,85 @@ export default function App() {
   }, [selectedId]);
 
   useEffect(() => {
-    if (tab !== "eval") return;
+    const host = copilotHost.current;
+    if (!host) return;
+    let handle: CopilotHandle | null = null;
+    void mountCopilot(host, (next) => {
+      setTelemetry((current) => ({
+        ...current,
+        ragMs: next.ragMs ?? current.ragMs,
+        ttftMs: next.ttftMs ?? current.ttftMs,
+        ragBackend: next.ragBackend,
+        generator: next.generator,
+      }));
+    }).then((mounted) => {
+      handle = mounted;
+      copilot.current = mounted;
+    });
+    return () => {
+      handle?.destroy();
+      copilot.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showEval) return;
     getLatestEval()
       .then(setEvalReport)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "failed to load eval"));
-  }, [tab]);
+  }, [showEval]);
 
   const selectedSpan = useMemo(() => {
     if (!trace) return null;
     return trace.spans.find((span) => span.span_id === spanId) ?? trace.spans[0] ?? null;
   }, [trace, spanId]);
 
+  const visibleTraces = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return traces.filter((item) => {
+      const outcome = item.outcome ?? listOutcome(item);
+      if (outcomeFilter !== "ALL" && outcome !== outcomeFilter) return false;
+      if (!needle) return true;
+      return `${item.name} ${item.trace_id} ${item.status} ${String(item.attributes?.["traceforge.agent.variant"] ?? "")}`
+        .toLowerCase()
+        .includes(needle);
+    });
+  }, [traces, query, outcomeFilter]);
+
+  const cost = traceTokenCost(trace);
+
+  async function onReplay() {
+    if (!selectedId) return;
+    setReplaying(true);
+    try {
+      const result = await replayTrace(selectedId);
+      setReplay(result);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "replay failed");
+    } finally {
+      setReplaying(false);
+    }
+  }
+
   return (
     <div className="shell">
       <header className="topbar">
         <div>
           <p className="eyebrow">TraceForge</p>
-          <h1>See why the agent got it wrong</h1>
+          <h1>Observability console</h1>
         </div>
-        <nav aria-label="Dashboard sections">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              className={tab === item.id ? "tab active" : "tab"}
-              aria-pressed={tab === item.id}
-              onClick={() => setTab(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        <div className="top-actions">
+          <button type="button" className="ghost" onClick={() => setShowEval((value) => !value)}>
+            {showEval ? "Back to console" : "Recovery eval"}
+          </button>
+          <button type="button" className="ghost" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? "Light theme" : "Dark theme"}
+          </button>
+        </div>
       </header>
+
+      <MetricsStrip report={benchmarks} costNote={TOKEN_PRICING.note} selectedCost={formatUsd(cost.usd)} />
 
       {error ? (
         <p className="banner" role="alert">
@@ -104,62 +192,242 @@ export default function App() {
         </p>
       ) : null}
 
-      {tab === "traces" ? (
-        <main className="layout">
-          <section className="panel list" aria-labelledby="trace-list-heading">
-            <h2 id="trace-list-heading">Recent traces</h2>
+      {showEval ? (
+        <EvalView report={evalReport ?? benchmarks} />
+      ) : (
+        <main className="console">
+          <section className="panel stream" aria-labelledby="trace-list-heading">
+            <h2 id="trace-list-heading">Trace stream</h2>
+            <label className="field">
+              <span>Search runs</span>
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="trace id, variant, status" />
+            </label>
+            <div className="filters" role="group" aria-label="Outcome filters">
+              {(["ALL", "PASSED", "RECOVERED", "FAILED"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={outcomeFilter === item ? "chip active" : "chip"}
+                  aria-pressed={outcomeFilter === item}
+                  onClick={() => setOutcomeFilter(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
             {loading ? <p className="muted">Loading traces…</p> : null}
-            {!loading && traces.length === 0 ? (
-              <p className="muted">No traces yet. Run make demo to populate the collector.</p>
+            {!loading && visibleTraces.length === 0 ? (
+              <p className="muted">
+                {traces.length === 0
+                  ? "No traces yet. Run make demo to populate the collector."
+                  : "No matching runs."}
+              </p>
             ) : (
-              <ul>
-                {traces.map((item) => (
-                  <li key={item.trace_id}>
-                    <button
-                      className={item.trace_id === selectedId ? "trace-row active" : "trace-row"}
-                      onClick={() => setSelectedId(item.trace_id)}
-                    >
-                      <span className={`pill ${item.status}`}>{item.status}</span>
-                      <strong>{item.name}</strong>
-                      <span className="muted">
-                        {String(item.attributes?.["traceforge.agent.variant"] ?? item.service_name)} ·{" "}
-                        {formatMs(item.duration_ms)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+              <ul className="run-list">
+                {visibleTraces.map((item) => {
+                  const outcome = item.outcome ?? listOutcome(item);
+                  const failure = item.failure_class && item.failure_class !== "NONE" ? item.failure_class : null;
+                  return (
+                    <li key={item.trace_id}>
+                      <button
+                        type="button"
+                        className={item.trace_id === selectedId ? "trace-row active" : "trace-row"}
+                        onClick={() => setSelectedId(item.trace_id)}
+                      >
+                        <span className="run-meta">
+                          <span className={`pill ${outcome.toLowerCase()}`}>{outcome}</span>
+                          <strong>{item.name}</strong>
+                          <span className="mono">{item.trace_id.slice(0, 8)}</span>
+                          {failure && (outcome === "FAILED" || outcome === "RECOVERED") ? (
+                            <span className="badge failure">{failure}</span>
+                          ) : null}
+                        </span>
+                        <span className="run-meta">
+                          <span className="muted">
+                            {String(item.attributes?.["traceforge.agent.variant"] ?? item.service_name)}
+                          </span>
+                          <span className="badge">{formatMs(item.duration_ms)}</span>
+                          <span className="badge">{formatUsd(item.estimated_cost_usd ?? null)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
 
-          <section className="panel waterfall" aria-labelledby="waterfall-heading">
-            <h2 id="waterfall-heading">Waterfall</h2>
-            {trace ? (
-              <Waterfall trace={trace} selectedId={spanId} onSelect={setSpanId} />
-            ) : (
-              <p className="muted">Select a trace to inspect spans.</p>
-            )}
+          <section className="center">
+            <div className="panel waterfall" aria-labelledby="waterfall-heading">
+              <h2 id="waterfall-heading">Waterfall</h2>
+              {trace ? (
+                <Waterfall trace={trace} selectedId={spanId} onSelect={setSpanId} />
+              ) : (
+                <p className="muted">Select a trace to inspect spans.</p>
+              )}
+            </div>
+            <div className="panel inspector" data-testid="span-inspector">
+              <h2>Span inspector</h2>
+              {selectedSpan ? (
+                <SpanInspector span={selectedSpan} tab={inspectorTab} onTab={setInspectorTab} />
+              ) : (
+                <p className="muted">No span selected.</p>
+              )}
+            </div>
           </section>
 
-          <section className="stack">
-            <div className="panel">
-              <h2>Span detail</h2>
-              {selectedSpan ? <SpanDetail span={selectedSpan} /> : <p className="muted">No span selected.</p>}
+          <aside className="panel copilot" aria-labelledby="copilot-heading">
+            <div className="copilot-sticky">
+              <h2 id="copilot-heading">AI copilot</h2>
+              <div className="telemetry" aria-label="Copilot telemetry">
+                <span>Instant Triage {triageMs == null ? "—" : `${triageMs.toFixed(2)} ms`}</span>
+                <span>RAG {telemetry.ragMs == null ? "—" : `${telemetry.ragMs.toFixed(2)} ms`} ({telemetry.ragBackend})</span>
+                <span>LLM TTFT {telemetry.ttftMs == null ? "—" : `${telemetry.ttftMs.toFixed(1)} ms`} ({telemetry.generator})</span>
+              </div>
             </div>
-            <div className="panel helper">
-              <h2>Trace helper</h2>
-              <p className="muted">
-                Phase 1 seam for the in-browser Nano helper. Today this panel shows a deterministic
-                trace-to-text summary. A later module will rewrite it in plain English.
-              </p>
-              <pre>{summary || "Select a trace to generate a summary."}</pre>
+            <div className="copilot-scroll" data-testid="copilot-scroll">
+            {diagnosis ? <RootCauseCard diagnosis={diagnosis} triageMs={triageMs} /> : <p className="muted">Select a trace for instant triage.</p>}
+            {summary ? <p className="muted">{summary.split("\n")[0]}</p> : null}
+            <div className="copilot-actions">
+              <button type="button" onClick={() => void copilot.current?.ask("Why did this run fail, and what does the runbook say?")}>
+                Ask copilot
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  void copilot.current?.enableMiniLM().catch((err: unknown) => {
+                    setError(err instanceof Error ? err.message : "MiniLM load failed");
+                  });
+                }}
+              >
+                Enable MiniLM
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  void copilot.current?.enableQwen().catch((err: unknown) => {
+                    setError(err instanceof Error ? err.message : "Qwen load failed");
+                  });
+                }}
+              >
+                Load Qwen
+              </button>
+              <button type="button" onClick={() => void onReplay()} disabled={!selectedId || replaying}>
+                {replaying ? "Replaying…" : "Apply Suggested Fix & Replay"}
+              </button>
             </div>
-          </section>
+            <p className="muted">
+              Replay re-runs the same question on the chaos service with the stored profile and seed, using the resilient
+              variant. It does not rewind the original process.
+            </p>
+            {replay ? <ReplayDiff replay={replay} /> : null}
+            <div ref={copilotHost} className="copilot-host" />
+            </div>
+          </aside>
         </main>
-      ) : (
-        <EvalView report={evalReport} />
       )}
     </div>
+  );
+}
+
+function MetricsStrip({
+  report,
+  costNote,
+  selectedCost,
+}: {
+  report: EvalReport | null;
+  costNote: string;
+  selectedCost: string;
+}) {
+  const naive = report?.summary.naive;
+  const resilient = report?.summary.resilient;
+  return (
+    <section className="metrics" aria-label="Benchmark metrics">
+      <article>
+        <p className="muted">Resilient task success</p>
+        <strong>{formatRate(resilient?.task_success)}</strong>
+      </article>
+      <article>
+        <p className="muted">Naive task success</p>
+        <strong>{formatRate(naive?.task_success)}</strong>
+      </article>
+      <article>
+        <p className="muted">Recovery</p>
+        <strong>{resilient ? recoveryLabel(resilient) : "n/a"}</strong>
+      </article>
+      <article>
+        <p className="muted">Resilient p95</p>
+        <strong>{resilient ? formatMs(resilient.p95_latency_ms) : "n/a"}</strong>
+      </article>
+      <article>
+        <p className="muted">Est. cost</p>
+        <strong>{selectedCost}</strong>
+        <p className="muted tiny">{costNote}</p>
+      </article>
+    </section>
+  );
+}
+
+function RootCauseCard({ diagnosis, triageMs }: { diagnosis: Diagnosis; triageMs: number | null }) {
+  return (
+    <section className="root-cause" aria-labelledby="root-cause-heading" data-testid="root-cause-card">
+      <h3 id="root-cause-heading">Root-Cause Card</h3>
+      <p>
+        <span className={`pill ${diagnosis.outcome.toLowerCase()}`}>{diagnosis.failure_class}</span>{" "}
+        <span className="muted">{diagnosis.outcome}</span>
+      </p>
+      <p>{diagnosis.root_cause}</p>
+      <dl>
+        <div>
+          <dt>Failing span</dt>
+          <dd>{diagnosis.failing_span?.name ?? "none"}</dd>
+        </div>
+        <div>
+          <dt>Retries</dt>
+          <dd>{diagnosis.retry_count}</dd>
+        </div>
+        <div>
+          <dt>Triage</dt>
+          <dd>{triageMs == null ? "—" : `${triageMs.toFixed(2)} ms`}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function ReplayDiff({ replay }: { replay: ReplayResult }) {
+  return (
+    <section className="replay-diff" data-testid="replay-diff" aria-labelledby="replay-heading">
+      <h3 id="replay-heading">Before vs After</h3>
+      <p className="muted">{replay.replay.note}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Side</th>
+            <th>Status</th>
+            <th>Class</th>
+            <th>Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Before</td>
+            <td>{replay.before.status}</td>
+            <td>{replay.before.diagnosis.failure_class}</td>
+            <td>{replay.before.diagnosis.outcome}</td>
+          </tr>
+          <tr>
+            <td>After</td>
+            <td>{replay.after.status ?? "unknown"}</td>
+            <td>{replay.after.diagnosis.failure_class}</td>
+            <td>{replay.after.diagnosis.outcome}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>{replay.after.answer}</p>
+    </section>
   );
 }
 
@@ -185,22 +453,26 @@ function Waterfall({
       {ordered.map(({ span, depth }) => {
         const offset = ((span.started_at - start) * 1000 * 100) / total;
         const width = Math.max(((span.duration_ms || 0) * 100) / total, 1.2);
+        const flags = spanFlags(span);
         return (
           <button
             key={span.span_id}
+            type="button"
             className={span.span_id === selectedId ? "wf-row active" : "wf-row"}
             onClick={() => onSelect(span.span_id)}
           >
-            <span className="wf-label" style={{ paddingLeft: `${depth * 14}px` }}>
+            <span className={`wf-label depth-${Math.min(depth, 4)}`}>
               <span className={`kind ${span.kind}`}>{span.kind}</span>
               <span>{span.name}</span>
+              {flags.map((flag) => (
+                <span key={flag} className="flag">
+                  {flag}
+                </span>
+              ))}
             </span>
-            <span className="wf-track">
-              <span
-                className={`wf-bar ${span.status}`}
-                style={{ marginLeft: `${offset}%`, width: `${width}%` }}
-              />
-            </span>
+            <svg className="wf-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+              <rect className={`wf-bar ${span.status} ${flags.join(" ")}`} x={offset} y="1" width={width} height="6" rx="1" />
+            </svg>
             <span className="wf-time">{formatMs(span.duration_ms)}</span>
           </button>
         );
@@ -209,35 +481,30 @@ function Waterfall({
   );
 }
 
-function SpanDetail({ span }: { span: Span }) {
+function SpanInspector({
+  span,
+  tab,
+  onTab,
+}: {
+  span: Span;
+  tab: "input" | "output" | "attributes";
+  onTab: (tab: "input" | "output" | "attributes") => void;
+}) {
+  const body = tab === "input" ? span.input : tab === "output" ? span.output : span.attributes;
   return (
     <div className="detail">
       <p>
         <strong>{span.name}</strong> <span className={`pill ${span.status}`}>{span.status}</span>
       </p>
-      <dl>
-        <div>
-          <dt>Kind</dt>
-          <dd>{span.kind}</dd>
-        </div>
-        <div>
-          <dt>Duration</dt>
-          <dd>{formatMs(span.duration_ms)}</dd>
-        </div>
-        <div>
-          <dt>Span id</dt>
-          <dd className="mono">{span.span_id}</dd>
-        </div>
-      </dl>
+      <div className="filters" role="tablist" aria-label="Span inspector tabs">
+        {(["input", "output", "attributes"] as const).map((item) => (
+          <button key={item} type="button" role="tab" aria-selected={tab === item} className={tab === item ? "chip active" : "chip"} onClick={() => onTab(item)}>
+            {item}
+          </button>
+        ))}
+      </div>
       {span.error_message ? <p className="error-text">{span.error_message}</p> : null}
-      <h3>Attributes</h3>
-      <pre>{JSON.stringify(span.attributes, null, 2)}</pre>
-      <h3>Input</h3>
-      <pre>{JSON.stringify(span.input, null, 2)}</pre>
-      <h3>Output</h3>
-      <pre>{JSON.stringify(span.output, null, 2)}</pre>
-      <h3>Events</h3>
-      <pre>{JSON.stringify(span.events, null, 2)}</pre>
+      <pre>{JSON.stringify(body, null, 2)}</pre>
     </div>
   );
 }
@@ -263,9 +530,7 @@ function EvalView({ report }: { report: EvalReport | null }) {
       {report.config.profiles.map((profile) => (
         <section className="panel" key={profile}>
           <h2>{profile}</h2>
-          <MetricsTable
-            rows={["naive", "resilient"].map((variant) => [variant, report.by_profile[profile][variant]])}
-          />
+          <MetricsTable rows={["naive", "resilient"].map((variant) => [variant, report.by_profile[profile][variant]])} />
         </section>
       ))}
     </main>
@@ -309,3 +574,19 @@ function flattenTree(nodes: Span[] | undefined, depth = 0): Array<{ span: Span; 
   }
   return rows;
 }
+
+function spanFlags(span: Span): string[] {
+  const flags: string[] = [];
+  const error = (span.error_message || "").toLowerCase();
+  if (error.includes("timeout")) flags.push("timeout");
+  if (span.attributes?.["traceforge.retry.count"]) flags.push("retry");
+  if (span.attributes?.["traceforge.fallback.used"]) flags.push("stale");
+  return flags;
+}
+
+function listOutcome(item: TraceSummary): "PASSED" | "RECOVERED" | "FAILED" {
+  if (item.attributes?.["traceforge.recovery.recovered"] === true) return "RECOVERED";
+  if (item.status === "ok") return "PASSED";
+  return "FAILED";
+}
+

@@ -10,7 +10,7 @@ from typing import Any
 
 
 def summarize_trace(trace: dict[str, Any]) -> str:
-    spans: list[dict[str, Any]] = list(trace.get("spans") or [])
+    spans: list[dict[str, Any]] = [span for span in (trace.get("spans") or []) if isinstance(span, dict)]
     lines = [
         f"Trace {trace.get('trace_id')} ({trace.get('name')}) finished with status {trace.get('status')}.",
         f"Service {trace.get('service_name')} ran {len(spans)} spans in {_fmt_ms(trace.get('duration_ms'))}.",
