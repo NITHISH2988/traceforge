@@ -42,11 +42,13 @@ services:
     command: ["traceforge", "collector", "--host", "0.0.0.0", "--port", "8080"]
     ports:
       - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      TRACEFORGE_DATABASE_URL: postgresql+psycopg://traceforge:traceforge@postgres:5432/traceforge
+      TRACEFORGE_DATABASE_URL: postgresql+psycopg://traceforge:traceforge@host.docker.internal:5432/traceforge
       TRACEFORGE_COLLECTOR_HOST: 0.0.0.0
-      TRACEFORGE_CHAOS_URL: http://chaos:8090
-      TRACEFORGE_OTLP_ENDPOINT: http://jaeger:4318
+      TRACEFORGE_CHAOS_URL: http://host.docker.internal:8090
+      TRACEFORGE_OTLP_ENDPOINT: http://host.docker.internal:4318
     volumes:
       - tfdata:/data
     depends_on:

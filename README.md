@@ -94,7 +94,7 @@ Postgres, Jaeger, and both services:
 docker compose up --build
 ```
 
-Compose starts Jaeger with OTLP/HTTP on port 4318. To confirm export from the host after the stack is up:
+Compose starts Jaeger with OTLP/HTTP on port 4318. The collector reaches Postgres, the chaos service, and Jaeger through published host ports, which keeps the stack usable on hosts where container-to-container bridge traffic is blocked. To confirm export from the host after the stack is up:
 
 ```bash
 export TRACEFORGE_OTLP_ENDPOINT=http://127.0.0.1:4318
