@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: traceforge
+      POSTGRES_PASSWORD: traceforge
+      POSTGRES_DB: traceforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traceforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  chaos:
+    build: .
+    command: ["traceforge", "chaos", "--host", "0.0.0.0", "--port", "8090", "--profile", "mixed", "--seed", "42"]
+    ports:
+      - "8090:8090"
+    environment:
+      TRACEFORGE_CHAOS_PROFILE: mixed
+      TRACEFORGE_CHAOS_SEED: "42"
+
+  collector:
+    build: .
+    command: ["traceforge", "collector", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "8080:8080"
+    environment:
+      TRACEFORGE_DATABASE_URL: postgresql+psycopg://traceforge:traceforge@postgres:5432/traceforge
+      TRACEFORGE_COLLECTOR_HOST: 0.0.0.0
+      TRACEFORGE_CHAOS_URL: http://chaos:8090
+    volumes:
+      - tfdata:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      chaos:
+        condition: service_started
+
+volumes:
+  pgdata:
+  tfdata:
