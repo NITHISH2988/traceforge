@@ -47,7 +47,13 @@ def main(argv: list[str] | None = None) -> int:
     eval_cmd.add_argument("--seed", type=int, default=42)
     eval_cmd.add_argument("--out", default="reports")
 
-    sub.add_parser("demo", help="Run the full local demo flow")
+    demo = sub.add_parser("demo", help="Run the full local demo flow")
+    demo.add_argument(
+        "--keep",
+        action="store_true",
+        help="Seed the reference traces and leave the collector and chaos service running",
+    )
+    sub.add_parser("seed-demo", help="Load the PASSED, RECOVERED, and FAILED reference traces")
 
     args = parser.parse_args(argv)
     if args.command == "collector":
@@ -60,7 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "eval":
         return _eval(args.n, args.seed, Path(args.out))
     if args.command == "demo":
-        return _demo()
+        return _demo(keep=args.keep)
+    if args.command == "seed-demo":
+        return _seed_demo()
     return 1
 
 
@@ -117,7 +125,85 @@ def _eval(n: int, seed: int, out: Path) -> int:
     return 0
 
 
-def _demo() -> int:
+def _seed_demo() -> int:
+    from traceforge.collector.demo_seed import seed_collector
+
+    settings = load_settings()
+    collector_url = settings.collector_url
+    if settings.collector_host in {"0.0.0.0", "::"}:
+        collector_url = f"http://127.0.0.1:{settings.collector_port}"
+    posted = seed_collector(collector_url, settings.api_key)
+    for item in posted:
+        print(f"{item['outcome']}: {item['trace_id']}")
+    print(f"seeded {len(posted)} reference traces")
+    return 0
+
+
+def _demo(*, keep: bool = False) -> int:
+    if keep:
+        return _demo_keep()
+    return _demo_eval()
+
+
+def _demo_keep() -> int:
+    settings = load_settings()
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_service(
+        f"{settings.chaos_url}/health",
+        [
+            sys.executable,
+            "-m",
+            "traceforge",
+            "chaos",
+            "--host",
+            settings.chaos_host,
+            "--port",
+            str(settings.chaos_port),
+            "--profile",
+            "mixed",
+            "--seed",
+            "42",
+        ],
+        settings.data_dir / "demo-chaos.log",
+    )
+    _ensure_service(
+        f"{settings.collector_url}/health",
+        [
+            sys.executable,
+            "-m",
+            "traceforge",
+            "collector",
+            "--host",
+            settings.collector_host,
+            "--port",
+            str(settings.collector_port),
+        ],
+        settings.data_dir / "demo-collector.log",
+    )
+    _seed_demo()
+    print(f"dashboard: {settings.collector_url}/")
+    return 0
+
+
+def _ensure_service(health_url: str, command: list[str], log_path: Path) -> None:
+    try:
+        response = httpx.get(health_url, timeout=0.5)
+        if response.status_code == 200:
+            return
+    except httpx.HTTPError:
+        pass
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_file = log_path.open("ab")
+    subprocess.Popen(
+        command,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    _wait_for(health_url)
+
+
+def _demo_eval() -> int:
     settings = load_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     if settings.database_url.startswith("sqlite") and settings.sqlite_path.exists():
@@ -190,7 +276,7 @@ def _demo() -> int:
             n_per_profile=100,
             seed=42,
         )
-        write_reports(report, Path("reports"))
+        write_reports(report, Path("reports/demo"))
         _print_summary(report)
 
         traces = httpx.get(f"{settings.collector_url}/v1/traces", params={"limit": 200}, timeout=5.0)

@@ -20,6 +20,7 @@ COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./
 COPY requirements.lock ./
+COPY reports/v1 ./reports/v1
 COPY --from=dashboard /dashboard/dist ./dashboard/dist
 RUN pip install --no-cache-dir -r requirements.lock && pip install --no-cache-dir --no-deps .
 

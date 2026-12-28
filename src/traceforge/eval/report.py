@@ -7,16 +7,17 @@ from pathlib import Path
 from typing import Any
 
 
-def write_reports(report: dict[str, Any], output_dir: Path) -> tuple[Path, Path]:
+def write_reports(report: dict[str, Any], output_dir: Path, *, publish_v1: bool = False) -> tuple[Path, Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "recovery-eval.json"
     md_path = output_dir / "recovery-eval.md"
     json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md_path.write_text(render_markdown(report), encoding="utf-8")
-    versioned = output_dir / "v1"
-    versioned.mkdir(parents=True, exist_ok=True)
-    (versioned / "recovery-eval.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    (versioned / "recovery-eval.md").write_text(render_markdown(report), encoding="utf-8")
+    if publish_v1:
+        versioned = output_dir / "v1"
+        versioned.mkdir(parents=True, exist_ok=True)
+        (versioned / "recovery-eval.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        (versioned / "recovery-eval.md").write_text(render_markdown(report), encoding="utf-8")
     return json_path, md_path
 
 

@@ -214,11 +214,16 @@ tempCodeRunnerFile.py
 # TraceForge
 data/
 reports/*.json
+reports/demo/
 dashboard/node_modules/
 dashboard/dist/
 dashboard/test-results/
 dashboard/playwright-report/
+test-results/
+playwright-report/
 *.db
+*.sqlite
+*.sqlite3
 .coverage
 htmlcov/
 

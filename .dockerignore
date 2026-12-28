@@ -3,7 +3,9 @@
 dashboard/node_modules
 dashboard/dist
 data
-reports
+reports/*
+!reports/v1
+!reports/v1/**
 __pycache__
 .pytest_cache
 .ruff_cache

@@ -7,6 +7,9 @@ export type TraceSummary = {
   status: string;
   span_count: number;
   attributes: Record<string, unknown>;
+  failure_class?: string;
+  outcome?: "PASSED" | "RECOVERED" | "FAILED";
+  estimated_cost_usd?: number | null;
 };
 
 export type Span = {

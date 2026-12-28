@@ -142,9 +142,12 @@ function mockFetch(handler: (url: string) => unknown) {
       const url = String(input);
       const body = handler(url);
       if (body instanceof Error) {
-        return { ok: false, status: 500, json: async () => ({}) };
+        return { ok: false, status: 500, json: async () => ({}), text: async () => "" };
       }
-      return { ok: true, status: 200, json: async () => body };
+      if (typeof body === "string") {
+        return { ok: true, status: 200, json: async () => ({}), text: async () => body };
+      }
+      return { ok: true, status: 200, json: async () => body, text: async () => "" };
     }),
   );
 }
@@ -152,7 +155,6 @@ function mockFetch(handler: (url: string) => unknown) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 describe("dashboard views", () => {
@@ -169,12 +171,14 @@ describe("dashboard views", () => {
     );
     render(<App />);
     expect(screen.getByText("Loading traces…")).toBeTruthy();
-    resolveList({ ok: true, status: 200, json: async () => ({ traces: [] }) });
+    resolveList({ ok: true, status: 200, json: async () => ({ traces: [] }), text: async () => "" });
   });
 
   it("shows an empty state when the collector has no traces", async () => {
     mockFetch((url) => {
       if (url.startsWith("/v1/traces?")) return { traces: [] };
+      if (url.startsWith("/v1/benchmarks") || url.startsWith("/v1/evals/latest")) return evalReport;
+      if (url.includes("order-service-ops")) return "# runbook";
       return {};
     });
     render(<App />);
@@ -192,6 +196,8 @@ describe("dashboard views", () => {
       if (url.startsWith("/v1/traces?")) return { traces: [trace] };
       if (url.endsWith("/summary")) return { summary: "Trace trace-1 finished with status ok." };
       if (url.startsWith("/v1/traces/")) return detail;
+      if (url.startsWith("/v1/benchmarks") || url.startsWith("/v1/evals/latest")) return evalReport;
+      if (url.includes("order-service-ops")) return "# runbook";
       return {};
     });
     render(<App />);
@@ -201,12 +207,14 @@ describe("dashboard views", () => {
     await waitFor(() => {
       expect(screen.getByText("ORD-1001", { exact: false })).toBeTruthy();
     });
+    expect(await screen.findByTestId("root-cause-card")).toBeTruthy();
   });
 
   it("renders the eval view", async () => {
     mockFetch((url) => {
       if (url.startsWith("/v1/traces?")) return { traces: [] };
-      if (url.startsWith("/v1/evals/latest")) return evalReport;
+      if (url.startsWith("/v1/benchmarks") || url.startsWith("/v1/evals/latest")) return evalReport;
+      if (url.includes("order-service-ops")) return "# runbook";
       return {};
     });
     render(<App />);
