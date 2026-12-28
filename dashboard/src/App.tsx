@@ -27,6 +27,7 @@ export default function App() {
   const [inspectorTab, setInspectorTab] = useState<"input" | "output" | "attributes">("input");
   const [replay, setReplay] = useState<ReplayResult | null>(null);
   const [replaying, setReplaying] = useState(false);
+  const [modelPhase, setModelPhase] = useState<"idle" | "warming" | "generating">("idle");
   const [telemetry, setTelemetry] = useState<CopilotTelemetry>({
     triageMs: null,
     ragMs: null,
@@ -215,7 +216,12 @@ export default function App() {
                 </button>
               ))}
             </div>
-            {loading ? <p className="muted">Loading traces…</p> : null}
+            {loading ? (
+              <>
+                <p className="muted">Loading traces…</p>
+                <LoadingState theme={theme} label="Analyzing spans…" />
+              </>
+            ) : null}
             {!loading && visibleTraces.length === 0 ? (
               <p className="muted">
                 {traces.length === 0
@@ -289,16 +295,28 @@ export default function App() {
             {diagnosis ? <RootCauseCard diagnosis={diagnosis} triageMs={triageMs} /> : <p className="muted">Select a trace for instant triage.</p>}
             {summary ? <p className="muted">{summary.split("\n")[0]}</p> : null}
             <div className="copilot-actions">
-              <button type="button" onClick={() => void copilot.current?.ask("Why did this run fail, and what does the runbook say?")}>
+              <button
+                type="button"
+                onClick={() => {
+                  setModelPhase("generating");
+                  void copilot.current
+                    ?.ask("Why did this run fail, and what does the runbook say?")
+                    .finally(() => setModelPhase("idle"));
+                }}
+              >
                 Ask copilot
               </button>
               <button
                 type="button"
                 className="ghost"
                 onClick={() => {
-                  void copilot.current?.enableMiniLM().catch((err: unknown) => {
-                    setError(err instanceof Error ? err.message : "MiniLM load failed");
-                  });
+                  setModelPhase("warming");
+                  void copilot.current
+                    ?.enableMiniLM()
+                    .catch((err: unknown) => {
+                      setError(err instanceof Error ? err.message : "MiniLM load failed");
+                    })
+                    .finally(() => setModelPhase("idle"));
                 }}
               >
                 Enable MiniLM
@@ -307,9 +325,13 @@ export default function App() {
                 type="button"
                 className="ghost"
                 onClick={() => {
-                  void copilot.current?.enableQwen().catch((err: unknown) => {
-                    setError(err instanceof Error ? err.message : "Qwen load failed");
-                  });
+                  setModelPhase("warming");
+                  void copilot.current
+                    ?.enableQwen()
+                    .catch((err: unknown) => {
+                      setError(err instanceof Error ? err.message : "Qwen load failed");
+                    })
+                    .finally(() => setModelPhase("idle"));
                 }}
               >
                 Load Qwen
@@ -322,12 +344,31 @@ export default function App() {
               Replay re-runs the same question on the chaos service with the stored profile and seed, using the resilient
               variant. It does not rewind the original process.
             </p>
+            {replaying ? <LoadingState theme={theme} label="Replaying trace…" /> : null}
+            {modelPhase !== "idle" ? (
+              <LoadingState theme={theme} label={theme === "light" ? "Thinking…" : "Warming WebGPU…"} />
+            ) : null}
             {replay ? <ReplayDiff replay={replay} /> : null}
             <div ref={copilotHost} className="copilot-host" />
             </div>
           </aside>
         </main>
       )}
+    </div>
+  );
+}
+
+function LoadingState({ theme, label }: { theme: Theme; label: string }) {
+  return (
+    <div className="skeleton" role="status" aria-live="polite">
+      <p className="skeleton-label">{label}</p>
+      {theme === "dark" ? (
+        <div className="skeleton-bars" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -471,7 +512,7 @@ function Waterfall({
               ))}
             </span>
             <svg className="wf-track" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-              <rect className={`wf-bar ${span.status} ${flags.join(" ")}`} x={offset} y="1" width={width} height="6" rx="1" />
+              <rect className={`wf-bar ${span.kind} ${span.status} ${flags.join(" ")}`} x={offset} y="1" width={width} height="6" rx="3" />
             </svg>
             <span className="wf-time">{formatMs(span.duration_ms)}</span>
           </button>
