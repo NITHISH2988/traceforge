@@ -77,3 +77,7 @@ jobs:
         with:
           languages: python, javascript-typescript
       - uses: github/codeql-action/analyze@v3
+        with:
+          # Private repos without code scanning enabled cannot upload SARIF.
+          # Analysis still runs; enable code scanning on the repo to publish alerts.
+          upload: false

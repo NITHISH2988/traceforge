@@ -16,3 +16,8 @@ Email the repository owner with a description of the issue, the affected version
 ## Out of scope
 
 This repository does not ship hosted credentials. Demo runs use a local mock LLM.
+
+## CodeQL
+
+CI runs CodeQL analysis. Uploading alerts to GitHub code scanning is disabled until code scanning is enabled on this private repository.
+
