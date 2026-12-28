@@ -211,6 +211,17 @@ tempCodeRunnerFile.py
 # Ruff stuff:
 .ruff_cache/
 
+# TraceForge
+data/
+reports/*.json
+dashboard/node_modules/
+dashboard/dist/
+dashboard/test-results/
+dashboard/playwright-report/
+*.db
+.coverage
+htmlcov/
+
 # PyPI configuration file
 .pypirc
 

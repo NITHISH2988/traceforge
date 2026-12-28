@@ -1,0 +1,1092 @@
+{
+  "id": "9df7e1ddac77",
+  "created_at": 1798435863.0521877,
+  "config": {
+    "artifact_version": "v1",
+    "n_per_profile": 100,
+    "seed": 42,
+    "profiles": [
+      "healthy",
+      "timeout",
+      "slow",
+      "http_5xx",
+      "partial",
+      "stale",
+      "duplicate",
+      "mixed"
+    ],
+    "llm": "scripted-mock",
+    "sla_ms": 2000.0
+  },
+  "summary": {
+    "naive": {
+      "n": 800,
+      "answered": {
+        "rate": 1.0,
+        "successes": 800,
+        "n": 800,
+        "ci95": {
+          "low": 0.9952209490028882,
+          "high": 1.0
+        }
+      },
+      "task_success": {
+        "rate": 0.5325,
+        "successes": 426,
+        "n": 800,
+        "ci95": {
+          "low": 0.49785208742454357,
+          "high": 0.5668372742606441
+        }
+      },
+      "correct_answer": {
+        "rate": 0.5325,
+        "successes": 426,
+        "n": 800,
+        "ci95": {
+          "low": 0.49785208742454357,
+          "high": 0.5668372742606441
+        }
+      },
+      "recovery": {
+        "rate": 0.0,
+        "successes": 0,
+        "n": 305,
+        "ci95": {
+          "low": 0.0,
+          "high": 0.012438738822749264
+        }
+      },
+      "within_sla": {
+        "rate": 1.0,
+        "successes": 800,
+        "n": 800,
+        "ci95": {
+          "low": 0.9952209490028882,
+          "high": 1.0
+        }
+      },
+      "p95_latency_ms": 303.67216620007866,
+      "p95_ci95": {
+        "low": 303.4697649998179,
+        "high": 303.81850799994936,
+        "point": 303.67216620007866
+      },
+      "mean_latency_ms": 51.56503232625312,
+      "mean_retries": 0,
+      "first_attempt_failures": 305,
+      "sla_ms": 2000.0,
+      "task_success_rate": 0.5325,
+      "correct_answer_rate": 0.5325,
+      "recovery_rate": 0.0
+    },
+    "resilient": {
+      "n": 800,
+      "answered": {
+        "rate": 1.0,
+        "successes": 800,
+        "n": 800,
+        "ci95": {
+          "low": 0.9952209490028882,
+          "high": 1.0
+        }
+      },
+      "task_success": {
+        "rate": 0.94375,
+        "successes": 755,
+        "n": 800,
+        "ci95": {
+          "low": 0.9255607620397707,
+          "high": 0.9576978302002925
+        }
+      },
+      "correct_answer": {
+        "rate": 0.94375,
+        "successes": 755,
+        "n": 800,
+        "ci95": {
+          "low": 0.9255607620397707,
+          "high": 0.9576978302002925
+        }
+      },
+      "recovery": {
+        "rate": 0.8301886792452831,
+        "successes": 220,
+        "n": 265,
+        "ci95": {
+          "low": 0.7803403870754726,
+          "high": 0.8706005387336284
+        }
+      },
+      "within_sla": {
+        "rate": 1.0,
+        "successes": 800,
+        "n": 800,
+        "ci95": {
+          "low": 0.9952209490028882,
+          "high": 1.0
+        }
+      },
+      "p95_latency_ms": 366.2545155000088,
+      "p95_ci95": {
+        "low": 362.2341091500516,
+        "high": 548.4149245498769,
+        "point": 366.2545155000088
+      },
+      "mean_latency_ms": 131.6292002524952,
+      "mean_retries": 0.5725,
+      "first_attempt_failures": 265,
+      "sla_ms": 2000.0,
+      "task_success_rate": 0.94375,
+      "correct_answer_rate": 0.94375,
+      "recovery_rate": 0.8301886792452831
+    }
+  },
+  "by_profile": {
+    "healthy": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 3.6772222499394047,
+        "p95_ci95": {
+          "low": 3.558381900108998,
+          "high": 3.869040999916251,
+          "point": 3.6772222499394047
+        },
+        "mean_latency_ms": 3.238266560001648,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": null
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 8.00283674993807,
+        "p95_ci95": {
+          "low": 7.519684949818384,
+          "high": 9.00582989996792,
+          "point": 8.00283674993807
+        },
+        "mean_latency_ms": 6.274208149984588,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": null
+      }
+    },
+    "timeout": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.25,
+          "successes": 25,
+          "n": 100,
+          "ci95": {
+            "low": 0.17545094003724265,
+            "high": 0.3430464637007583
+          }
+        },
+        "correct_answer": {
+          "rate": 0.25,
+          "successes": 25,
+          "n": 100,
+          "ci95": {
+            "low": 0.17545094003724265,
+            "high": 0.3430464637007583
+          }
+        },
+        "recovery": {
+          "rate": 0.0,
+          "successes": 0,
+          "n": 75,
+          "ci95": {
+            "low": 0.0,
+            "high": 0.04872554590470005
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 303.97021329996505,
+        "p95_ci95": {
+          "low": 303.9287419999255,
+          "high": 304.3906228499168,
+          "point": 303.97021329996505
+        },
+        "mean_latency_ms": 228.66215123000984,
+        "mean_retries": 0,
+        "first_attempt_failures": 75,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.25,
+        "correct_answer_rate": 0.25,
+        "recovery_rate": 0.0
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.88,
+          "successes": 88,
+          "n": 100,
+          "ci95": {
+            "low": 0.8018773199709163,
+            "high": 0.9300066263473222
+          }
+        },
+        "correct_answer": {
+          "rate": 0.88,
+          "successes": 88,
+          "n": 100,
+          "ci95": {
+            "low": 0.8018773199709163,
+            "high": 0.9300066263473222
+          }
+        },
+        "recovery": {
+          "rate": 0.7818181818181819,
+          "successes": 43,
+          "n": 55,
+          "ci95": {
+            "low": 0.6562971335952182,
+            "high": 0.8705410217234679
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 1358.8001548001102,
+        "p95_ci95": {
+          "low": 1323.822769500066,
+          "high": 1361.520397799893,
+          "point": 1358.8001548001102
+        },
+        "mean_latency_ms": 434.4319468199956,
+        "mean_retries": 0.8,
+        "first_attempt_failures": 55,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.88,
+        "correct_answer_rate": 0.88,
+        "recovery_rate": 0.7818181818181819
+      }
+    },
+    "slow": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 125.27515569998968,
+        "p95_ci95": {
+          "low": 125.10068599999613,
+          "high": 125.47920700012583,
+          "point": 125.27515569998968
+        },
+        "mean_latency_ms": 104.00857401001076,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": null
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 231.31195895010705,
+        "p95_ci95": {
+          "low": 230.88087084997824,
+          "high": 231.54888985001207,
+          "point": 231.31195895010705
+        },
+        "mean_latency_ms": 177.95921565999606,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": null
+      }
+    },
+    "http_5xx": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.36,
+          "successes": 36,
+          "n": 100,
+          "ci95": {
+            "low": 0.2727107459049014,
+            "high": 0.4576478001883791
+          }
+        },
+        "correct_answer": {
+          "rate": 0.36,
+          "successes": 36,
+          "n": 100,
+          "ci95": {
+            "low": 0.2727107459049014,
+            "high": 0.4576478001883791
+          }
+        },
+        "recovery": {
+          "rate": 0.0,
+          "successes": 0,
+          "n": 64,
+          "ci95": {
+            "low": 0.0,
+            "high": 0.056626022971156334
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 4.243890149996332,
+        "p95_ci95": {
+          "low": 4.079883750102908,
+          "high": 4.4093712501876325,
+          "point": 4.243890149996332
+        },
+        "mean_latency_ms": 3.7040943500096546,
+        "mean_retries": 0,
+        "first_attempt_failures": 64,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.36,
+        "correct_answer_rate": 0.36,
+        "recovery_rate": 0.0
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.93,
+          "successes": 93,
+          "n": 100,
+          "ci95": {
+            "low": 0.8625032899347025,
+            "high": 0.9656811756359358
+          }
+        },
+        "correct_answer": {
+          "rate": 0.93,
+          "successes": 93,
+          "n": 100,
+          "ci95": {
+            "low": 0.8625032899347025,
+            "high": 0.9656811756359358
+          }
+        },
+        "recovery": {
+          "rate": 0.890625,
+          "successes": 57,
+          "n": 64,
+          "ci95": {
+            "low": 0.7910113670806147,
+            "high": 0.9459995524731696
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 363.895930549927,
+        "p95_ci95": {
+          "low": 352.9909120501543,
+          "high": 366.2545155000089,
+          "point": 363.895930549927
+        },
+        "mean_latency_ms": 115.83304401998703,
+        "mean_retries": 1.34,
+        "first_attempt_failures": 64,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.93,
+        "correct_answer_rate": 0.93,
+        "recovery_rate": 0.890625
+      }
+    },
+    "partial": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.41,
+          "successes": 41,
+          "n": 100,
+          "ci95": {
+            "low": 0.31867157095664655,
+            "high": 0.5079874943890338
+          }
+        },
+        "correct_answer": {
+          "rate": 0.41,
+          "successes": 41,
+          "n": 100,
+          "ci95": {
+            "low": 0.31867157095664655,
+            "high": 0.5079874943890338
+          }
+        },
+        "recovery": {
+          "rate": 0.0,
+          "successes": 0,
+          "n": 59,
+          "ci95": {
+            "low": 0.0,
+            "high": 0.061131479784092065
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 4.373788749990126,
+        "p95_ci95": {
+          "low": 4.165859599993382,
+          "high": 4.632797900035257,
+          "point": 4.373788749990126
+        },
+        "mean_latency_ms": 3.7252740100075243,
+        "mean_retries": 0,
+        "first_attempt_failures": 59,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.41,
+        "correct_answer_rate": 0.41,
+        "recovery_rate": 0.0
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.87,
+          "successes": 87,
+          "n": 100,
+          "ci95": {
+            "low": 0.7901947810519012,
+            "high": 0.9224290614158573
+          }
+        },
+        "correct_answer": {
+          "rate": 0.87,
+          "successes": 87,
+          "n": 100,
+          "ci95": {
+            "low": 0.7901947810519012,
+            "high": 0.9224290614158573
+          }
+        },
+        "recovery": {
+          "rate": 0.7796610169491526,
+          "successes": 46,
+          "n": 59,
+          "ci95": {
+            "low": 0.6586705755334911,
+            "high": 0.8664592747567625
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 363.22969185009697,
+        "p95_ci95": {
+          "low": 348.5750739998821,
+          "high": 363.73262030003843,
+          "point": 363.22969185009697
+        },
+        "mean_latency_ms": 109.12484036999103,
+        "mean_retries": 1.01,
+        "first_attempt_failures": 59,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.87,
+        "correct_answer_rate": 0.87,
+        "recovery_rate": 0.7796610169491526
+      }
+    },
+    "stale": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.41,
+          "successes": 41,
+          "n": 100,
+          "ci95": {
+            "low": 0.31867157095664655,
+            "high": 0.5079874943890338
+          }
+        },
+        "correct_answer": {
+          "rate": 0.41,
+          "successes": 41,
+          "n": 100,
+          "ci95": {
+            "low": 0.31867157095664655,
+            "high": 0.5079874943890338
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 4.742341449946252,
+        "p95_ci95": {
+          "low": 4.536162249996778,
+          "high": 4.80617724986132,
+          "point": 4.742341449946252
+        },
+        "mean_latency_ms": 4.072584039975027,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.41,
+        "correct_answer_rate": 0.41,
+        "recovery_rate": null
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.87,
+          "successes": 87,
+          "n": 100,
+          "ci95": {
+            "low": 0.7901947810519012,
+            "high": 0.9224290614158573
+          }
+        },
+        "correct_answer": {
+          "rate": 0.87,
+          "successes": 87,
+          "n": 100,
+          "ci95": {
+            "low": 0.7901947810519012,
+            "high": 0.9224290614158573
+          }
+        },
+        "recovery": {
+          "rate": 0.7796610169491526,
+          "successes": 46,
+          "n": 59,
+          "ci95": {
+            "low": 0.6586705755334911,
+            "high": 0.8664592747567625
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 358.41325094986587,
+        "p95_ci95": {
+          "low": 347.5708222500202,
+          "high": 362.23311725004805,
+          "point": 358.41325094986587
+        },
+        "mean_latency_ms": 104.72115282999539,
+        "mean_retries": 0.98,
+        "first_attempt_failures": 59,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.87,
+        "correct_answer_rate": 0.87,
+        "recovery_rate": 0.7796610169491526
+      }
+    },
+    "duplicate": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.3,
+          "successes": 30,
+          "n": 100,
+          "ci95": {
+            "low": 0.21894753866228117,
+            "high": 0.3958503843281196
+          }
+        },
+        "correct_answer": {
+          "rate": 0.3,
+          "successes": 30,
+          "n": 100,
+          "ci95": {
+            "low": 0.21894753866228117,
+            "high": 0.3958503843281196
+          }
+        },
+        "recovery": {
+          "rate": 0.0,
+          "successes": 0,
+          "n": 70,
+          "ci95": {
+            "low": 0.0,
+            "high": 0.05202487486728348
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 4.5432516999881045,
+        "p95_ci95": {
+          "low": 4.17269640009863,
+          "high": 5.069771549881352,
+          "point": 4.5432516999881045
+        },
+        "mean_latency_ms": 3.71872948999453,
+        "mean_retries": 0,
+        "first_attempt_failures": 70,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.3,
+        "correct_answer_rate": 0.3,
+        "recovery_rate": 0.0
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": null,
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 7.6525608001702485,
+        "p95_ci95": {
+          "low": 7.1990511999842965,
+          "high": 8.290887500049848,
+          "point": 7.6525608001702485
+        },
+        "mean_latency_ms": 6.5423233900105515,
+        "mean_retries": 0,
+        "first_attempt_failures": 0,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": null
+      }
+    },
+    "mixed": {
+      "naive": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 0.53,
+          "successes": 53,
+          "n": 100,
+          "ci95": {
+            "low": 0.4328868313724773,
+            "high": 0.6248934801789626
+          }
+        },
+        "correct_answer": {
+          "rate": 0.53,
+          "successes": 53,
+          "n": 100,
+          "ci95": {
+            "low": 0.4328868313724773,
+            "high": 0.6248934801789626
+          }
+        },
+        "recovery": {
+          "rate": 0.0,
+          "successes": 0,
+          "n": 37,
+          "ci95": {
+            "low": 0.0,
+            "high": 0.09406095745514377
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 303.7098830500554,
+        "p95_ci95": {
+          "low": 303.2567804500104,
+          "high": 303.9012968499833,
+          "point": 303.7098830500554
+        },
+        "mean_latency_ms": 61.390584920015954,
+        "mean_retries": 0,
+        "first_attempt_failures": 37,
+        "sla_ms": 2000.0,
+        "task_success_rate": 0.53,
+        "correct_answer_rate": 0.53,
+        "recovery_rate": 0.0
+      },
+      "resilient": {
+        "n": 100,
+        "answered": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "task_success": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "correct_answer": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "recovery": {
+          "rate": 1.0,
+          "successes": 28,
+          "n": 28,
+          "ci95": {
+            "low": 0.8793527963418923,
+            "high": 1.0
+          }
+        },
+        "within_sla": {
+          "rate": 1.0,
+          "successes": 100,
+          "n": 100,
+          "ci95": {
+            "low": 0.963005192523998,
+            "high": 0.9999999999999998
+          }
+        },
+        "p95_latency_ms": 288.87530584988775,
+        "p95_ci95": {
+          "low": 232.61525270014536,
+          "high": 348.7828112499525,
+          "point": 288.87530584988775
+        },
+        "mean_latency_ms": 98.14687078000134,
+        "mean_retries": 0.45,
+        "first_attempt_failures": 28,
+        "sla_ms": 2000.0,
+        "task_success_rate": 1.0,
+        "correct_answer_rate": 1.0,
+        "recovery_rate": 1.0
+      }
+    }
+  },
+  "notes": "Task success requires a correct ground-truth status within the SLA and no invented or stale fallback data. Recovery rate is the share of runs whose first tool attempt failed but still reached task success. The resilient agent uses a request deadline, hedged first reads, retries with backoff and jitter, a circuit breaker, payload validation, idempotency keys, and a labelled last-known-good fallback."
+}
