@@ -1,4 +1,4 @@
-FROM node:22-bookworm AS dashboard
+FROM node:26-bookworm AS dashboard
 WORKDIR /dashboard
 COPY dashboard/package.json dashboard/package-lock.json ./
 RUN npm ci
