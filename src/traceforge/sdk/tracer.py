@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import os
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -11,7 +12,7 @@ from contextvars import ContextVar
 from typing import Any, ParamSpec, TypeVar
 
 from traceforge.sdk import semconv
-from traceforge.sdk.exporter import BatchingExporter, Exporter, InMemoryExporter
+from traceforge.sdk.exporter import BatchingExporter, CompositeExporter, Exporter, InMemoryExporter
 from traceforge.sdk.ids import new_span_id, new_trace_id
 from traceforge.sdk.models import SpanEvent, SpanKind, SpanRecord, SpanStatus, TraceRecord
 from traceforge.sdk.redact import Redactor, default_redactor
@@ -180,7 +181,15 @@ class Tracer:
         if exporter is not None:
             self.exporter = exporter
         elif collector_url:
-            self.exporter = BatchingExporter(collector_url)
+            exporters: list[Exporter] = [BatchingExporter(collector_url)]
+            otlp_endpoint = os.environ.get("TRACEFORGE_OTLP_ENDPOINT", "")
+            if otlp_endpoint:
+                from traceforge.sdk.otlp import OtlpExporter
+
+                exporters.append(OtlpExporter(otlp_endpoint, service_name=service_name))
+                self.exporter = CompositeExporter(exporters)
+            else:
+                self.exporter = exporters[0]
         else:
             self.exporter = InMemoryExporter()
 

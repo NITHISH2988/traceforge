@@ -81,7 +81,10 @@ export TRACEFORGE_LLM=openai
 export OPENAI_BASE_URL=https://api.openai.com/v1
 export OPENAI_API_KEY=...
 export OPENAI_MODEL=gpt-4o-mini
+.venv/bin/python -m traceforge eval --n 2 --seed 42
 ```
+
+`OPENAI_BASE_URL` must be an `http` or `https` URL. The same variables work with any OpenAI-compatible gateway. `pytest tests/test_openai_path.py` covers this path against a local mock server. The live test runs only when `OPENAI_API_KEY` is set, so CI skips it.
 
 Set `TRACEFORGE_API_KEY` before exposing the collector beyond localhost.
 
@@ -90,6 +93,15 @@ Postgres, Jaeger, and both services:
 ```bash
 docker compose up --build
 ```
+
+Compose starts Jaeger with OTLP/HTTP on port 4318. To confirm export from the host after the stack is up:
+
+```bash
+export TRACEFORGE_OTLP_ENDPOINT=http://127.0.0.1:4318
+.venv/bin/python scripts/verify_otlp.py
+```
+
+The script writes one trace and queries Jaeger at [http://127.0.0.1:16686](http://127.0.0.1:16686) for service `traceforge-otlp-check`. CI runs the same check in the compose job.
 
 ## Eval numbers
 
@@ -185,11 +197,13 @@ make typecheck
 make test
 ```
 
-CI runs Ruff, mypy, pytest with a coverage gate, dashboard lint and unit tests, `python -m traceforge demo`, a Docker image build, and a docker-compose e2e check.
+CI runs Ruff, mypy, pytest with a coverage gate, dashboard lint and component tests, Playwright, `python -m traceforge demo`, a Docker image build, a docker-compose e2e check, and an OTLP export check against Jaeger.
+
+The last local coverage run was 90.08% on the `traceforge` package, with CLI entry points omitted. The gate is 85%.
 
 ## Known limitations
 
-- The default eval uses a scripted mock LLM, so it measures tool recovery rather than model quality.
+- The default eval uses a scripted mock LLM, so the committed numbers measure tool recovery rather than model quality. A real OpenAI-compatible model can be selected with the env vars above.
 - Last-known-good fallback is cleared between eval scenarios, so the committed numbers come from retries and hedging, not from cache hits.
 - API-key auth is off until `TRACEFORGE_API_KEY` is set, which keeps the local demo simple.
 - SQLite ingest p95 rises under concurrent writes. Compose uses Postgres for that reason.

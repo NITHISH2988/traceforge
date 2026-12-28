@@ -11,35 +11,35 @@ SpanStatus = Literal["ok", "error", "unset"]
 
 
 class SpanEvent(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=128)
     timestamp: float
     attributes: dict[str, Any] = Field(default_factory=dict)
 
 
 class SpanRecord(BaseModel):
-    span_id: str
-    trace_id: str
-    parent_span_id: str | None = None
-    name: str
+    span_id: str = Field(min_length=1, max_length=32)
+    trace_id: str = Field(min_length=1, max_length=64)
+    parent_span_id: str | None = Field(default=None, max_length=32)
+    name: str = Field(min_length=1, max_length=256)
     kind: SpanKind
     started_at: float
     ended_at: float | None = None
     duration_ms: float | None = None
     status: SpanStatus = "unset"
-    error_message: str | None = None
+    error_message: str | None = Field(default=None, max_length=2000)
     attributes: dict[str, Any] = Field(default_factory=dict)
-    events: list[SpanEvent] = Field(default_factory=list)
+    events: list[SpanEvent] = Field(default_factory=list, max_length=200)
     input: Any = None
     output: Any = None
 
 
 class TraceRecord(BaseModel):
-    trace_id: str
-    name: str
-    service_name: str
+    trace_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=256)
+    service_name: str = Field(min_length=1, max_length=128)
     started_at: float
     ended_at: float | None = None
     duration_ms: float | None = None
     status: SpanStatus = "unset"
     attributes: dict[str, Any] = Field(default_factory=dict)
-    spans: list[SpanRecord] = Field(default_factory=list)
+    spans: list[SpanRecord] = Field(default_factory=list, max_length=500)

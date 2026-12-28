@@ -194,9 +194,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
 
         @app.get("/{path:path}")
         def dashboard_spa(path: str) -> FileResponse:
-            candidate = dashboard_dir / path
-            if candidate.is_file():
+            root = dashboard_dir.resolve()
+            candidate = (root / path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(root):
                 return FileResponse(candidate)
-            return FileResponse(dashboard_dir / "index.html")
+            return FileResponse(root / "index.html")
 
     return app

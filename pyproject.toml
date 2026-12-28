@@ -53,7 +53,7 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["traceforge"]
-omit = ["src/traceforge/cli.py", "src/traceforge/__main__.py", "src/traceforge/llm/openai_compat.py"]
+omit = ["src/traceforge/cli.py", "src/traceforge/__main__.py"]
 
 [tool.coverage.report]
 fail_under = 85

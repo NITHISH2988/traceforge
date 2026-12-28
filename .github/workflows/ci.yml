@@ -32,7 +32,7 @@ jobs:
           cd dashboard && npx tsc --noEmit
       - name: Test
         run: |
-          pytest --cov=traceforge --cov-fail-under=85
+          pytest --cov=traceforge --cov-report=term-missing --cov-fail-under=85
           cd dashboard && npm test
       - name: Demo
         run: python -m traceforge demo
@@ -64,6 +64,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8080/ready
           curl -fsS http://127.0.0.1:8090/orders/ORD-1001
+          pip install -e .
+          TRACEFORGE_OTLP_ENDPOINT=http://127.0.0.1:4318 TRACEFORGE_COLLECTOR_URL=http://127.0.0.1:8080 python scripts/verify_otlp.py
           docker compose down -v
 
   codeql:
