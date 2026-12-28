@@ -7,8 +7,8 @@ PY := $(BIN)/python
 .PHONY: help install lint typecheck test dashboard demo serve bench load clean
 
 help:
-	@echo "make demo       Build the dashboard and run the local demo."
-	@echo "                Eval output goes to reports/demo/ and does not rewrite reports/v1."
+	@echo "make demo       Build the dashboard, seed reference traces, and leave the console up."
+	@echo "                The published baseline in reports/v1 is not rewritten."
 	@echo "make test       Run pytest with the coverage gate and dashboard unit tests."
 	@echo "make lint       Run Ruff and dashboard ESLint."
 	@echo "make typecheck  Run mypy and tsc."
@@ -36,7 +36,7 @@ dashboard:
 	cd dashboard && npm install && npm run build
 
 demo: dashboard
-	$(PY) -m traceforge demo
+	$(PY) -m traceforge demo --keep
 
 serve:
 	$(PY) -m traceforge collector --host 127.0.0.1 --port 8080

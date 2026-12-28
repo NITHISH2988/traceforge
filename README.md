@@ -1,6 +1,6 @@
 # TraceForge
 
-OpenTelemetry-native observability, fault-injection chaos testing, and browser-local root-cause triage for AI agents.
+TraceForge records agent spans, injects seeded faults into a mock order API, and classifies the failed step without a server-side model call.
 
 ![TraceForge console](docs/assets/console-dark.png)
 
@@ -8,8 +8,6 @@ OpenTelemetry-native observability, fault-injection chaos testing, and browser-l
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-OTLP%2FHTTP-blueviolet)
 ![WebGPU optional](https://img.shields.io/badge/WebGPU-optional%20local%20models-informational)
-
-Why did the agent return the wrong answer? The model may have guessed, an upstream tool may have timed out, a retry may have served stale data, or a circuit breaker may have opened. TraceForge records the span tree, injects deterministic API faults, and classifies the failure without a server-side model call. A fresh local measurement classified 100 multi-span traces in under 0.01 ms at p95.
 
 ## Measured resilience benchmark
 
@@ -24,41 +22,27 @@ The resilient agent is +41.2 points of task success over the naive agent on the 
 
 Profiles in the artifact: `healthy`, `timeout`, `slow`, `http_5xx`, `partial`, `stale`, `duplicate`, `mixed`.
 
+## Architecture
+
+The Python services own tracing, storage, and fault injection. The console classifies a stored trace locally. The default copilot answer is extractive. MiniLM and Qwen download from Hugging Face only after an explicit click.
+
+![TraceForge architecture](docs/assets/architecture.svg)
+
 ## Quickstart
 
-Python 3.12 and Node 22.
-
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-make install
 make demo
 ```
-
-`make demo` builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090, runs one naive and one resilient question, executes the recovery eval, and checks that the dashboard responds. It then stops those processes. Eval output goes to gitignored `reports/demo/`. The published baseline in `reports/v1` is left unchanged. The metrics strip reads `reports/v1`.
-
-To keep the console up after the demo:
-
-```bash
-.venv/bin/python -m traceforge chaos --profile mixed --seed 42
-.venv/bin/python -m traceforge collector
-```
-
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
-
-Compose stack, including Postgres and Jaeger:
 
 ```bash
 docker compose up --build
 ```
 
-Console: [http://127.0.0.1:8080](http://127.0.0.1:8080). Jaeger UI: [http://127.0.0.1:16686](http://127.0.0.1:16686). Jaeger OTLP/HTTP is on port 4318.
+`make demo` needs Python 3.12 and Node 22. Run `make install` once first. It builds the dashboard, starts the collector on port 8080 and the chaos service on port 8090 if they are not already up, loads three reference traces, and leaves both processes running. Open [http://127.0.0.1:8080](http://127.0.0.1:8080). A fresh local checkout has no `data/traceforge.db` until the collector starts.
 
-## Architecture
+Compose starts Postgres, Jaeger, the chaos service on 8090, and the collector on 8080. A new Compose volume starts with an empty database. Jaeger UI is [http://127.0.0.1:16686](http://127.0.0.1:16686). OTLP/HTTP is on port 4318.
 
-Server-side telemetry and fault injection stay in the Python services. The console classifies a stored trace locally. The default copilot answer is extractive and does not call an external LLM API. Optional MiniLM, Qwen, or Nemotron weights download from Hugging Face only after an explicit click.
-
-![TraceForge architecture](docs/assets/architecture.svg)
+Load the same reference traces into a running collector with `traceforge seed-demo`. The set contains one PASSED, one RECOVERED, and one FAILED trace.
 
 The collector stores traces in SQLite by default. Compose sets `TRACEFORGE_DATABASE_URL` to Postgres. Schema changes live in Alembic migrations.
 
@@ -83,7 +67,7 @@ The collector stores traces in SQLite by default. Compose sets `TRACEFORGE_DATAB
 | Server diagnosis | p50 0.0065 ms, p95 0.0068 ms | `perf_counter`, 100 six-span traces on this machine |
 | Qwen / MiniLM / Nemotron TTFT | not measured | No real-GPU TTFT was recorded for this project |
 
-Last local coverage run: 92.33% on the `traceforge` package, with `tools.py` and `summary.py` at 100%. CLI entry points are omitted from coverage. CI fails the job below 85%. The suite collected 53 pytest cases; the live OpenAI-compatible test is skipped when `OPENAI_API_KEY` is unset, so CI runs 52 and skips 1. Vitest has 8 tests. Playwright has 4 specs.
+CLI entry points are omitted from coverage. CI fails the job below 85%. Pytest collected 57 cases; the live OpenAI-compatible test is skipped when `OPENAI_API_KEY` is unset, so CI runs 56 and skips 1. Vitest has 8 tests. Playwright has 4 specs.
 
 Hygiene that is actually in the repo: CodeQL analysis in CI, Dependabot for pip, npm, GitHub Actions, and Docker, a non-root Docker image, SQLAlchemy queries rather than string-built SQL, a dashboard path check that refuses files outside the dashboard directory, and lockfiles `requirements.lock` and `dashboard/package-lock.json`.
 
